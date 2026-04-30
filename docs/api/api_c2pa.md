@@ -1,73 +1,117 @@
-# C2PA Generation — API Reference
+# C2PA Signing API
 
-Endpoints for C2PA manifest generation (signing). All endpoints are hosted at `https://api.trufo.ai`.
+Endpoints for C2PA manifest generation and management of reusable assertion records.
 
-> **Default auth:** API key (`X-API-Key`) or access token (`Authorization: Bearer`).
-> **Default content type:** `application/json`.
-> See [api_access.md](api_access.md) for full header conventions.
+- **Base URL:** `https://api.trufo.ai`
+- **Test paths:** `/test/<route>` — signed with a test certificate; outputs may not be recognized by C2PA validators
+- **Production paths:** `/<route>` — signed with a proper certificate; outputs are recognized by conformant C2PA validators; same schema as test
 
-> **Status:** The production endpoint (`POST /c2pa/generate`) is not yet available. Use the test endpoint (`POST /test/c2pa/generate`) for development and integration testing.
+**Default Headers** (unless overridden by a specific endpoint):
+
+- **Auth:** API key (`X-API-Key`) or access token (`Authorization: Bearer`)
+- **Content type:** `application/json`
+
+Authentication is per-endpoint; when using an API key, the scope must match the endpoint:
+
+
+| Endpoint                         | Required auth                                                                 |
+| -------------------------------- | ----------------------------------------------------------------------------- |
+| `POST /c2pa/sign`                | API key with scope `c2pa-sign-prod`, **or** access token                      |
+| `POST /test/c2pa/sign`           | API key with scope `c2pa-sign-test`, **or** access token                      |
+| `POST /c2pa/ai-disclosure/add`   | API key with scope `c2pa-sign-prod` or `c2pa-sign-test`, **or** access token  |
+| `POST /c2pa/ai-disclosure/list`  | API key with scope `c2pa-sign-prod` or `c2pa-sign-test`, **or** access token  |
+
+
+The owning organization is inferred from the credential itself (the API key is bound to its org; an access token resolves to the caller's single org membership). Request bodies for c2pa endpoints do not take an `oid` field.
+
+See [api_auth.md](api_auth.md) for full header conventions and the complete scope list, or the [Auth Quickstart](../quickstart/0_auth.md) for a setup guide.
 
 ---
 
-## `POST /c2pa/generate`
+## Common Workflows
 
-Generate a C2PA-signed media file. Signs with the TPS production signer (`tps_level1`). Requires account setup, organization validation, and certificate enrollment — see [tca_ra.md](tca_ra.md) and [tca_ca.md](tca_ca.md).
+### AIGC Labeling
 
-**Auth:** Access token.
+See [2_ai_labeling.md](../quickstart/2_ai_labeling.md) for a quickstart guide for this use case.
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `media_input` | string | Yes | Base64-encoded input media |
-| `actions` | list | Yes | Media processing actions to apply |
-| `assertions` | list | No | Assertions to include in the manifest (default `[]`) |
-| `c2pa` | bool | Yes | Unused — pass `true` |
-| `activate` | bool | Yes | Unused — pass `false` |
+### CAWG Publishing
 
-### `media_input`
+See [3_cawg_publish.md](../quickstart/3_cawg_publish.md) for a quickstart guide for this use case.
 
-Base64-encoded bytes of the input file. The MIME type is auto-detected from magic bytes. Supported types are defined by openprov's `GENERATE_TYPES` (see `openprov/util/av_format.py`):
+---
 
-| Category | MIME types |
-|----------|------------|
-| Image | `image/jpeg`, `image/png`, `image/tiff`, `image/webp`, `image/avif`, `image/heic`, `image/heif`, `image/jxl`, `image/x-adobe-dng`, `image/svg+xml` |
-| Video | `video/mp4`, `video/quicktime` |
-| Audio | `audio/mpeg`, `audio/flac`, `audio/wav`, `audio/mp4` |
+## API Reference: `POST /c2pa/sign`, `POST /test/c2pa/sign`
 
-### `actions`
+Both endpoints share the same request/response schema. The production signer produces manifests recognized by conformant C2PA validators; the test signer produces manifests that are not.
 
-List of `[action_name, params]` pairs. Each element is a two-element array. Pass `[]` for no-action signing (manifest only, no media processing).
+### Request Body
 
-| Action | Params | Description |
-|--------|--------|-------------|
-| `"transcode"` | `{"target_mime_type": "<mime>"}` | Transcode to target format |
+| Field         | Type   | Required | Description                                        |
+| ------------- | ------ | -------- | -------------------------------------------------- |
+| `media_input` | string | Yes      | base64-encoded input media data                    |
+| `actions`     | list   | No       | media processing instructions for the TPS to apply |
+| `assertions`  | list   | No       | gathered assertions to include in the manifest     |
 
-Only `"transcode"` is implemented. The `target_mime_type` must be one of the supported MIME types above.
+#### `media_input`
 
-### `assertions`
+Base64-encoded bytes of the input file. The supported MIME types are listed below; more will be added over time (upon request).
 
-List of `[assertion_name, params]` pairs. Each element is a two-element array. All assertions are optional.
+| Category | MIME types                                                                                                             |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Image    | `image/jpeg`, `image/png`, `image/tiff`, `image/webp`, `image/avif`, `image/jxl`, `image/x-adobe-dng`, `image/svg+xml` |
+| Video    | `video/mp4`, `video/quicktime`                                                                                         |
+| Audio    | `audio/mpeg`, `audio/flac`, `audio/wav`, `audio/mp4`                                                                   |
 
-| Assertion | Params | C2PA label |
-|-----------|--------|------------|
-| `"ai_disclosure"` | `{"model_disclosure_id": "<id>"}` | `c2pa.ai-disclosure` |
-| `"cawg_metadata"` | `{"assertion": {…}}` | `cawg.metadata` |
-| `"cawg_training"` | `{"assertion": {…}}` | `cawg.training-mining` |
-| `"cawg_identity"` | `{"cawg_identity_id": "<id>"}` | `cawg.identity` |
+#### `actions`
 
-#### `ai_disclosure`
+Ordered list of `[action_name, params]` pairs. Each element of the `actions` list is a two-element array, and will be executed by the TPS in order.
 
-Marks the content as AI-generated. If the input media has no existing C2PA manifest, the ingredient's `digitalSourceType` is set to `trainedAlgorithmicMedia`.
+| Action        | Params                           | Description                 |
+| ------------- | -------------------------------- | --------------------------- |
+| `"transcode"` | `{"target_mime_type": "<mime>"}` | transcode to target format  |
+| `"publish"`   | `{}`                             | mark for final distribution |
 
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `model_disclosure_id` | string | No | Custom model disclosure identifier. **Not yet implemented** — if provided, the server raises `NotImplementedError`. Omit to use the default assertion body `{"modelType": "c2pa.types.model"}`. |
+#### `assertions`
+
+Ordered list of `[assertion_name, params]` pairs. Each assertion is treated as a gathered assertion when signing the manifest. If `assertions` is provided, at least one `"cawg_identity"` entry must be present — the signer automatically references all gathered assertions through the identity assertion.
+
+| Assertion         | Params                         | C2PA label             |
+| ----------------- | ------------------------------ | ---------------------- |
+| `"ai_disclosure"` | `{"ai_disclosure_id": "<id>", "set_source_type": false}` | `c2pa.ai-disclosure`   |
+| `"cawg_metadata"` | `{"assertion": {…}}`           | `cawg.metadata`        |
+| `"cawg_training"` | `{"assertion": {…}}`           | `cawg.training-mining` |
+| `"cawg_identity"` | `{"cawg_identity_id": "<id>"}` | `cawg.identity`        |
+
+##### `ai_disclosure`
+
+Marks the content as AI-generated via a `c2pa.ai-disclosure` assertion. By default, the minimal assertion body `{"modelType": "c2pa.types.model"}` is used; to attach a richer pre-registered assertion (e.g. identifying a specific model, dataset, or content profile), first register it via [`POST /c2pa/ai-disclosure/add`](#api-reference-post-c2paai-disclosureadd) and pass the returned `ai_disclosure_id`.
+
+| Param               | Type   | Default        | Description                                                                                                                                          |
+| ------------------- | ------ | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai_disclosure_id`  | string | `null`         | When omitted, the default body `{"modelType": "c2pa.types.model"}` is used. When set, must be the `ai_disclosure_id` of a previously stored assertion — form: `aidisc_<uuidv7>`. The stored body replaces the default. |
+| `set_source_type`   | bool   | `false`        | When `true` and the input has no existing C2PA manifest, sets `digitalSourceType = trainedAlgorithmicMedia` on the ingredient. Also, see note below. |
+
+> **Note on `set_source_type`:** Setting `digitalSourceType` within C2PA ingredients is new to C2PA v2.4 (§18.16.12.3) and is not yet supported by most existing validators today (e.g. having this field may make the manifest show up as "invalid"). The `c2pa.ai-disclosure` assertion alone suffices for AI labeling purposes, though for forwards-compatibility purposes you may want to set both. If your use case allows for validators to temporarily display "invalid" messaging, we recommend setting both. If not, then include only the ai_disclosure.
+
+Default disclosure (no digitalSourceType):
 
 ```json
 ["ai_disclosure", {}]
 ```
 
-#### `cawg_metadata`
+Default disclosure with digitalSourceType:
+
+```json
+["ai_disclosure", {"set_source_type": true}]
+```
+
+Reference a pre-stored disclosure:
+
+```json
+["ai_disclosure", {"ai_disclosure_id": "aidisc_0193f7e0abcd7a11bcde01234567890a"}]
+```
+
+##### `cawg_metadata`
 
 Embed CAWG creator metadata (JSON-LD). The `assertion` param is required and must include an `@context` mapping with allowed namespace prefixes.
 
@@ -84,22 +128,22 @@ Embed CAWG creator metadata (JSON-LD). The `assertion` param is required and mus
 
 Allowed namespace prefixes and their required URIs:
 
-| Prefix | URI |
-|--------|-----|
+| Prefix         | URI                                           |
+| -------------- | --------------------------------------------- |
 | `Iptc4xmpCore` | `http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/` |
-| `Iptc4xmpExt` | `http://iptc.org/std/Iptc4xmpExt/2008-02-29/` |
-| `dc` | `http://purl.org/dc/elements/1.1/` |
-| `exif` | `http://ns.adobe.com/exif/1.0/` |
-| `exifEX` | `http://cipa.jp/exif/2.32/` |
-| `pdf` | `http://ns.adobe.com/pdf/1.3/` |
-| `pdfx` | `http://ns.adobe.com/pdfx/1.3/` |
-| `photoshop` | `http://ns.adobe.com/photoshop/1.0/` |
-| `tiff` | `http://ns.adobe.com/tiff/1.0/` |
-| `xmp` | `http://ns.adobe.com/xap/1.0/` |
+| `Iptc4xmpExt`  | `http://iptc.org/std/Iptc4xmpExt/2008-02-29/` |
+| `dc`           | `http://purl.org/dc/elements/1.1/`            |
+| `exif`         | `http://ns.adobe.com/exif/1.0/`               |
+| `exifEX`       | `http://cipa.jp/exif/2.32/`                   |
+| `pdf`          | `http://ns.adobe.com/pdf/1.3/`                |
+| `pdfx`         | `http://ns.adobe.com/pdfx/1.3/`               |
+| `photoshop`    | `http://ns.adobe.com/photoshop/1.0/`          |
+| `tiff`         | `http://ns.adobe.com/tiff/1.0/`               |
+| `xmp`          | `http://ns.adobe.com/xap/1.0/`                |
 
 Any prefix not in this list, or a URI that doesn't match exactly, is rejected.
 
-#### `cawg_training`
+##### `cawg_training`
 
 Declare AI training and data-mining permissions per CAWG spec. The `assertion` param must contain an `entries` dict (no other top-level keys).
 
@@ -116,24 +160,19 @@ Declare AI training and data-mining permissions per CAWG spec. The `assertion` p
 ```
 
 Each entry must have:
+
 - `use` — **required**, one of `"allowed"`, `"notAllowed"`, `"constrained"`.
 - `constraint_info` — optional, non-empty string (typically provided when `use` is `"constrained"`).
 
-#### `cawg_identity`
+##### `cawg_identity`
 
-Attach a CAWG identity assertion.
+Attach a CAWG identity assertion. Only `"test"` is supported.
 
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `cawg_identity_id` | string | Yes | Identity provider identifier. Only `"test"` is currently supported — any other value raises `NotImplementedError`. |
+| Param              | Type   | Required | Description                   |
+| ------------------ | ------ | -------- | ----------------------------- |
+| `cawg_identity_id` | string | Yes      | Identity provider identifier. |
 
-```json
-["cawg_identity", {"cawg_identity_id": "test"}]
-```
-
-### `c2pa` and `activate`
-
-These fields are required by the request schema but are not used by the generate endpoint. They exist for a future managed content flow. Pass `true` and `false` respectively.
+Currently, only `"test"` is supported in the test endpoint — any other value raises `NotImplementedError`.
 
 ### Response (200)
 
@@ -145,21 +184,105 @@ These fields are required by the request schema but are not used by the generate
 
 ---
 
-## `POST /test/c2pa/generate`
+## API Reference: `POST /c2pa/ai-disclosure/add`
 
-Test variant of the production endpoint above. Signs with the TPS test signer (`tps_test`). No account or organization required — any valid API key or access token satisfies authentication.
+Register a custom `c2pa.ai-disclosure` assertion body for the calling organization. Returns an opaque identifier that can be passed as the `ai_disclosure_id` param on the `ai_disclosure` assertion when calling `/c2pa/sign` or `/test/c2pa/sign`.
 
-**Auth:** API key (trufo-api) or access token.
+### Request Body
 
-The request and response schema is identical to `POST /c2pa/generate` with the following restrictions:
+| Field       | Type   | Required | Description                                                                                    |
+| ----------- | ------ | -------- | ---------------------------------------------------------------------------------------------- |
+| `nickname`  | string | No       | Human-readable display label for the stored disclosure (e.g. `"Llama 2 70B — autonomous"`). Shown in `/c2pa/ai-disclosure/list` to help identify entries. Not included in the signed assertion. |
+| `assertion` | object | Yes      | A `c2pa.ai-disclosure` assertion body conforming to the `ai-model-disclosure-map` CDDL schema in C2PA 2.4 §18.29.1. See schema below. |
 
-- **`ai_disclosure`**: Do not submit `model_disclosure_id`. Only the default hardcoded assertion is available.
-- **`cawg_identity`**: `cawg_identity_id` must be `"test"`. No other identity providers are available.
+The owning org is inferred from the caller's credential — no `oid` field.
+
+#### `assertion` schema
+
+The request-side validator rejects bodies that don't match the C2PA 2.4 `ai-model-disclosure-map` shape. Field summary:
+
+| Field                            | Type                   | Required | Notes                                                                                                |
+| -------------------------------- | ---------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `modelType`                      | string                 | Yes      | One of the 23 permitted C2PA model-type values (see C2PA 2.4 Table 12). Unknown values are rejected. |
+| `modelName`                      | string                 | No       | Non-empty human-readable model name.                                                                 |
+| `modelIdentifier`                | string                 | No       | Non-empty machine-readable identifier (e.g. a `pkg:huggingface/…` PURL).                             |
+| `contentProfile`                 | object                 | No       | See sub-fields below.                                                                                |
+| `contentProfile.humanOversightLevel` | string             | No       | One of `"fully_autonomous"`, `"prompt_guided"`, `"human_validated"`.                                 |
+| `contentProfile.scientificDomain` | string or list[string] | No       | Each value must match `^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$` (e.g. `biology.genomics`).                 |
+| `metadata`                       | object                 | No       | Free-form assertion metadata.                                                                        |
+
+Any top-level key outside the above list is rejected. Fields introduced in draft/pending additions to the C2PA 2.4 spec are not accepted until finalized.
+
+### Example
+
+```json
+{
+  "nickname": "Llama 2 70B — autonomous",
+  "assertion": {
+    "modelType": "c2pa.types.model.huggingface.transformers",
+    "modelIdentifier": "pkg:huggingface/meta-llama/Llama-2-70b-chat-hf@main",
+    "contentProfile": { "humanOversightLevel": "fully_autonomous" }
+  }
+}
+```
+
+### Response (201)
+
+| Field              | Type   | Description                                               |
+| ------------------ | ------ | --------------------------------------------------------- |
+| `ai_disclosure_id` | string | Stored disclosure identifier, shape `aidisc_<uuidv7>`.    |
+
+```json
+{ "ai_disclosure_id": "aidisc_0193f7e0abcd7a11bcde01234567890a" }
+```
+
+### Errors
+
+- **400** — `assertion` fails the C2PA 2.4 schema check (e.g. unknown `modelType`, bad `humanOversightLevel`).
+- **401** — missing or invalid credential.
+- **403** — API-key scope not allowed, or access-token caller lacks the `c2pa_sign` permission.
 
 ---
 
-## Python SDK
+## API Reference: `POST /c2pa/ai-disclosure/list`
 
-| Function | Location | Description |
-|----------|----------|-------------|
-| _TBD_ | `trufo.api.tps.generate_c2pa` | C2PA generation helpers |
+List the `c2pa.ai-disclosure` assertions stored for the caller's organization.
+
+### Request Body
+
+Empty. Send `{}`. The owning org is inferred from the caller's credential.
+
+### Response (200)
+
+| Field   | Type  | Description                                                                      |
+| ------- | ----- | -------------------------------------------------------------------------------- |
+| `items` | list  | Zero or more `{ ai_disclosure_id, nickname, assertion }` entries for this org.   |
+
+Each entry:
+
+| Field              | Type           | Description                                                                   |
+| ------------------ | -------------- | ----------------------------------------------------------------------------- |
+| `ai_disclosure_id` | string         | Stored disclosure identifier, shape `aidisc_<uuidv7>`.                        |
+| `nickname`         | string or null | Display label supplied when the disclosure was added, or `null` if none.      |
+| `assertion`        | object         | The stored `c2pa.ai-disclosure` assertion body, as submitted.                 |
+
+```json
+{
+  "items": [
+    {
+      "ai_disclosure_id": "aidisc_0193f7e0abcd7a11bcde01234567890a",
+      "nickname": "Llama 2 70B — autonomous",
+      "assertion": {
+        "modelType": "c2pa.types.model.huggingface.transformers",
+        "modelIdentifier": "pkg:huggingface/meta-llama/Llama-2-70b-chat-hf@main",
+        "contentProfile": { "humanOversightLevel": "fully_autonomous" }
+      }
+    }
+  ]
+}
+```
+
+### Errors
+
+- **401** — missing or invalid credential.
+- **403** — API-key scope not allowed, or access-token caller lacks the `c2pa_sign` permission.

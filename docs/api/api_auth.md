@@ -1,30 +1,21 @@
-# API Access
+# API Auth
 
-Instructions on setting up programmatic access to Trufo Provenance Service (TPS) API endpoints.
+Instructions on setting up programmatic access to Trufo Provenance Service (TPS) API endpoints. For a quick setup guide, see the [Auth Quickstart](../quickstart/0_auth.md) page.
 
 ## Base URLs
 
-| Service | URL | Description |
-|---------|-----|-------------|
-| TPS API | `https://api.trufo.ai` | Trufo Provenance Service |
-| Certificate Authority | `https://ca.trufo.ai` | CA, EST enrollment (RFC 7030) |
-| Timestamp Authority | `https://tsa.trufo.ai` | CA, timestamping (RFC 3161) |
-| OCSP Responder | `https://ocsp.trufo.ai` | CA, OCSP stapling |
 
-## Setup
+| Service               | URL                     | Description                   |
+| --------------------- | ----------------------- | ----------------------------- |
+| TPS API               | `https://api.trufo.ai`  | Trufo Provenance Service      |
+| Certificate Authority | `https://ca.trufo.ai`   | CA, EST enrollment (RFC 7030) |
+| Timestamp Authority   | `https://tsa.trufo.ai`  | CA, timestamping (RFC 3161)   |
+| OCSP Responder        | `https://ocsp.trufo.ai` | CA, OCSP stapling             |
 
-To get access, you must first create an API key on the (Trufo dashboard)[app.trufo.ai/settings/org] after setting up MFA (passkey or TOTP) for your account. Currently, only fixed-scope organization-level API keys are supported:
-
-| Name | Scope |
-|------|-------|
-| Trufo API | usage of TPS API endpoints |
-| Time Stamping | usage of the TSA timestamper |
-
-In `src/trufo/api/` there are a number of helper functions that have all the API queries pre-configured within Python functions. The documentation of these helper functions for API access is included here, but is not included in other `docs/api/*.md` files. Please have your AI agent read the source code or alternatively, check out `examples/` or `tests/` for inspiration.
 
 ## API Headers
 
-All requests to the TPS require authentication. Most endpoints require an access token; the device authorization flow requires the TPS API key instead. See individual endpoint docs for specifics.
+All requests to the TPS (expect for OCSP) require authentication. Some endpoints require an access token while other endpoints require an API key. See individual endpoint docs for specifics.
 
 **Access token** — included via the `Authorization` header as a Bearer token:
 
@@ -52,23 +43,39 @@ Error responses return a JSON object with a `detail` field:
 ```
 
 The main exceptions to the standard `Authorization: Bearer` auth are:
+
 - Device authorization flow (API key only). See below.
 - CSR JWT issuance via client assertion. See [tca_ra.md](tca_ra.md).
 - TCA endpoints (EST, TSA, OCSP). See [tca_ca.md](tca_ca.md).
 
+## API Key Scopes
+
+Every API key is issued with a single scope. The scope determines which endpoints the key can call.
+
+
+| Scope            | Used for                                               |
+| ---------------- | ------------------------------------------------------ |
+| `trufo-api`      | Device authorization flow (`/account/device/*`)        |
+| `c2pa-sign-prod` | `POST /c2pa/sign` (production signer)                  |
+| `c2pa-sign-test` | `POST /test/c2pa/sign` (test signer)                   |
+| `tsa`            | Timestamp Authority requests to `tsa.trufo.ai`         |
+
+
+Create keys at [app.trufo.ai/settings/org](https://app.trufo.ai/settings/org) under *API Keys*. Note that the keys will be of the form `{scope}:{key}` for readability.
+
 ## Access Token
 
-The TPS supports OAuth 2.0 device authorization flow for headless environments. Both steps require a TPS API key, included via the `X-API-Key` header:
+The TPS supports OAuth 2.0 device authorization flow for headless environments. Both steps require a `trufo-api` scoped key, included via the `X-API-Key` header:
 
 ```
-X-API-Key: tk_...
+X-API-Key: trufo-api:...
 ```
 
 ### Step 1 — `POST /account/device/authorize`
 
 Initiate device authorization.
 
-**Auth:** API key (trufo-api).
+**Auth:** API key (`trufo-api` scope).
 
 **Request body:** `{}`
 
@@ -93,7 +100,7 @@ The user visits `verification_uri_complete` in a browser and approves the device
 
 Poll for tokens. The device polls until the user approves or the code expires.
 
-**Auth:** API key (trufo-api).
+**Auth:** API key (`trufo-api` scope).
 
 ```json
 {
@@ -120,12 +127,14 @@ Poll for tokens. The device polls until the user approves or the code expires.
 
 **Errors:**
 
-| Code | Detail | Description |
-|------|--------|-------------|
-| 400 | `authorization_pending` | User has not yet approved |
-| 400 | `expired_token` | Device code expired |
-| 400 | `access_denied` | User denied the request |
-| 404 | `DeviceCodeNotFound` | Invalid device code |
+
+| Code | Detail                  | Description               |
+| ---- | ----------------------- | ------------------------- |
+| 400  | `authorization_pending` | User has not yet approved |
+| 400  | `expired_token`         | Device code expired       |
+| 400  | `access_denied`         | User denied the request   |
+| 404  | `DeviceCodeNotFound`    | Invalid device code       |
+
 
 ### Python SDK
 
@@ -133,7 +142,7 @@ Poll for tokens. The device polls until the user approves or the code expires.
 from trufo.api.session import TrufoSession
 
 session = TrufoSession()
-session.init_session(api_key="tk_...")
+session.init_session(api_key="trufo-api:...")
 # Prints verification URL, then polls automatically
 ```
 
@@ -162,11 +171,13 @@ Exchange a refresh token for a new access + refresh token pair. Each refresh tok
 
 **Errors:**
 
-| Code | Detail | Description |
-|------|--------|-------------|
-| 401 | `InvalidRefreshToken` | Token is malformed |
-| 401 | `TokenExpired` | Token has expired |
-| 401 | `TokenRevoked` | Token was revoked |
+
+| Code | Detail                | Description        |
+| ---- | --------------------- | ------------------ |
+| 401  | `InvalidRefreshToken` | Token is malformed |
+| 401  | `TokenExpired`        | Token has expired  |
+| 401  | `TokenRevoked`        | Token was revoked  |
+
 
 ## TrufoSession
 
@@ -178,7 +189,7 @@ Exchange a refresh token for a new access + refresh token pair. Each refresh tok
 from trufo.api.session import TrufoSession
 
 session = TrufoSession()
-session.init_session(api_key="tk_...")
+session.init_session(api_key="trufo-api:...")
 
 # Make authenticated requests
 data = session.make_request("/some/endpoint", {"key": "value"})
@@ -198,10 +209,14 @@ Session tokens and API keys can be persisted to `~/.trufo/` via the `trufo.util.
 ```python
 from trufo.util.credentials import TrufoApiKey, load_api_key, load_session, save_session
 
-# Load TPS API key (env var or ~/.trufo/credentials/tps_api_key)
-api_key = load_api_key(TrufoApiKey.TPS)
+# Load a trufo-api key (env var or ~/.trufo/credentials/trufo_api_key)
+api_key = load_api_key(TrufoApiKey.TRUFO_API)
 
-# Load TSA API key (env var or ~/.trufo/credentials/tsa_api_key)
+# Load a c2pa-sign-prod / c2pa-sign-test key
+prod_key = load_api_key(TrufoApiKey.C2PA_SIGN_PROD)
+test_key = load_api_key(TrufoApiKey.C2PA_SIGN_TEST)
+
+# Load a tsa key
 tsa_key = load_api_key(TrufoApiKey.TSA)
 
 # Load saved session (env vars or ~/.trufo/session)
@@ -213,3 +228,7 @@ save_session(session)
 ```
 
 See `src/trufo/util/credentials.py` for the full credential storage layout and environment variables.
+
+---
+
+For a step-by-step setup guide and runnable examples, see `docs/quickstart/0_auth.md`.

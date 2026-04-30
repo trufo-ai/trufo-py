@@ -16,8 +16,14 @@ DEVICE_TOKEN = "/account/device/token"
 ACCOUNT_REFRESH = "/account/refresh"
 
 # registration authority
-RA_CSR_JWT = "/ra/csr-jwt"
+RA_CSR_JWT = "/ra/c2pa/csr-jwt"
+RA_CAWG_INTERIM_CSR_JWT = "/ra/cawg-interim/csr-jwt"
 
 # generator product
 GP_INSTANCE_CREATE = "/gproduct/instance/create"
 GP_CREDENTIAL_REGISTER = "/gproduct/instance/credential/register"
+
+# TPS content endpoints
+TPS_C2PA_SIGN_TEST = "/test/c2pa/sign"
+TPS_C2PA_AI_DISCLOSURE_ADD = "/c2pa/ai-disclosure/add"
+TPS_C2PA_AI_DISCLOSURE_LIST = "/c2pa/ai-disclosure/list"

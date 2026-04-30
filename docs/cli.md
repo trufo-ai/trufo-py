@@ -4,22 +4,21 @@ The `trufo` CLI provides local credential management and authentication. The too
 
 ## Setup
 
-The CLI tool is not yet published to PyPI; you can install it with:
-
 ```bash
-pip install -e /path/to/trufo-py
+pip install trufo
 trufo --help
 ```
 
-There are a number of environment variables that you may want to set up:
-- TPS account API key, for broad account-linked access.
-- TSA access key, for making RFC 3161 timestamping requests.
+There are a number of API keys you will want to set up (see [api/api_auth.md](api/api_auth.md) for more details):
+
 ```bash
-trufo set-api-key [KEY]
-trufo set-tsa-key [KEY]
+trufo set-api-key trufo-api      [KEY] # device authorization flow
+trufo set-api-key c2pa-sign-prod [KEY] # POST /c2pa/sign
+trufo set-api-key c2pa-sign-test [KEY] # POST /test/c2pa/sign
+trufo set-api-key tsa            [KEY] # tsa.trufo.ai
 ```
 
-Once the TPS API key is set, you can login:
+Once the `trufo-api` key is set, you can login:
 ```bash
 trufo login
 ```
