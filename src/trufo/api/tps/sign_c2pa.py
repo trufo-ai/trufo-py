@@ -3,10 +3,27 @@
 
 """
 C2PA signing helpers for the Trufo TPS.
+
+Every manifest signed through Trufo endpoints carries an automatic
+``ai.trufo.identity`` assertion injected server-side with the signing org's
+id and, when the org has completed Organization Validation (OV), its
+RA-validated legal name. Production signing requires completed OV (the API
+returns 403 otherwise); test signing works without it. CAWG identity
+assertions are optional; the ``cawg_identity_id`` value is validated
+server-side.
+
+Most signing helpers below accept optional ``manifest_title``/``ingredient_title``
+arguments (the active manifest's ``dc:title`` and, for ingesting/transcoding
+flows, the ``parentOf`` ingredient's ``dc:title``). When omitted, the engine
+derives a default by sniffing the media content's MIME type. Always pass these
+explicitly when the caller knows the real intended filename/identity of the
+output or its parent -- in particular, do not rely on the sniffed default for
+any format that shares an underlying container with a sibling format (e.g.
+TIFF/DNG, HEIC/HEIF/AVIF), since content sniffing cannot distinguish them and
+will silently pick the wrong title.
 """
 
 import base64
-import logging
 from dataclasses import dataclass
 
 import requests
@@ -21,16 +38,6 @@ from trufo.c2pa.actions import TrufoAction
 from trufo.c2pa.assertions import UserAssertion
 from trufo.util.credentials import TrufoApiKey, load_api_key
 from trufo.util.optional_imports import require_provenance_module
-
-logger = logging.getLogger(__name__)
-
-_MISSING_CAWG_IDENTITY_WARNING = (
-    "Gathered assertions are being input by the client without specifying one or "
-    "more CAWG identities. Once the CAWG trust model is mature (currently, there "
-    "are only interim certificates being issued), it may be come mandatory to "
-    "specify one or more CAWG identities."
-)
-_ALLOWED_CAWG_IDENTITY_IDS = {"test", "org_interim"}
 
 
 @dataclass(frozen=True)
@@ -54,9 +61,7 @@ def _validate_assertions(assertions: list | None) -> None:
     """Validate client-side assertion requirements shared by C2PA helpers."""
     _validate_entry_names(assertions, UserAssertion, "assertion")
 
-    # cawg identity checks
-    if assertions and not any(a[0] == UserAssertion.CAWG_IDENTITY.value for a in assertions):
-        logger.warning(_MISSING_CAWG_IDENTITY_WARNING)
+    # cawg identity checks; the identity id itself is validated server-side
     for name, params in assertions or []:
         match name:
             case UserAssertion.CAWG_IDENTITY.value:
@@ -67,12 +72,6 @@ def _validate_assertions(assertions: list | None) -> None:
                     raise ValueError(
                         "The cawg_identity assertion requires a non-empty "
                         "'cawg_identity_id' parameter."
-                    )
-                if cawg_identity_id not in _ALLOWED_CAWG_IDENTITY_IDS:
-                    allowed = ", ".join(sorted(_ALLOWED_CAWG_IDENTITY_IDS))
-                    raise ValueError(
-                        f"Unsupported cawg_identity_id: {cawg_identity_id!r}. "
-                        f"Supported values are: {allowed}."
                     )
             case _:
                 pass
@@ -98,6 +97,8 @@ def _sign_c2pa_direct(
     media_bytes: bytes,
     actions: list | None = None,
     assertions: list | None = None,
+    manifest_title: str | None = None,
+    ingredient_title: str | None = None,
 ) -> bytes:
     """Sign media bytes through a C2PA signing endpoint."""
     _validate_actions(actions)
@@ -108,6 +109,10 @@ def _sign_c2pa_direct(
         "actions": actions or [],
         "assertions": assertions or [],
     }
+    if manifest_title is not None:
+        body["manifest_title"] = manifest_title
+    if ingredient_title is not None:
+        body["ingredient_title"] = ingredient_title
 
     resp = requests.post(
         TRUFO_API_URL + endpoint,
@@ -169,18 +174,26 @@ def _sign_c2pa_s3(
     media_input_s3: str,
     actions: list | None = None,
     assertions: list | None = None,
+    manifest_title: str | None = None,
+    ingredient_title: str | None = None,
 ) -> C2PAS3SignedOutput:
     """Sign an uploaded ephemeral S3 object through a C2PA signing endpoint."""
     _validate_actions(actions)
     _validate_assertions(assertions)
 
+    body = {
+        "media_input_s3": media_input_s3,
+        "actions": actions or [],
+        "assertions": assertions or [],
+    }
+    if manifest_title is not None:
+        body["manifest_title"] = manifest_title
+    if ingredient_title is not None:
+        body["ingredient_title"] = ingredient_title
+
     resp = requests.post(
         TRUFO_API_URL + endpoint,
-        json={
-            "media_input_s3": media_input_s3,
-            "actions": actions or [],
-            "assertions": assertions or [],
-        },
+        json=body,
         headers={"X-API-Key": api_key},
         timeout=60,
     )
@@ -194,14 +207,23 @@ def sign_c2pa_s3(
     media_input_s3: str,
     actions: list | None = None,
     assertions: list | None = None,
+    manifest_title: str | None = None,
+    ingredient_title: str | None = None,
 ) -> C2PAS3SignedOutput:
     """Sign an uploaded ephemeral S3 object with production C2PA via the TPS.
+
+    Requires completed Organization Validation for the caller's org; the API
+    returns 403 otherwise.
 
     Args:
         api_key: API key with scope ``c2pa-sign-prod``.
         media_input_s3: Opaque reference returned by :func:`get_c2pa_s3_upload_url`.
         actions: Ordered list of ``[action_name, params]`` pairs (default ``[]``).
         assertions: List of ``[assertion_name, params]`` pairs (default ``[]``).
+        manifest_title: Optional active-manifest title (``dc:title``); see the
+            module docstring for when to set this explicitly.
+        ingredient_title: Optional ``parentOf`` ingredient title (``dc:title``);
+            see the module docstring for when to set this explicitly.
 
     Returns:
         Presigned S3 download URL for the signed output media.
@@ -215,6 +237,8 @@ def sign_c2pa_s3(
         media_input_s3,
         actions=actions,
         assertions=assertions,
+        manifest_title=manifest_title,
+        ingredient_title=ingredient_title,
     )
 
 
@@ -223,6 +247,8 @@ def sign_c2pa_s3_test(
     media_input_s3: str,
     actions: list | None = None,
     assertions: list | None = None,
+    manifest_title: str | None = None,
+    ingredient_title: str | None = None,
 ) -> C2PAS3SignedOutput:
     """Sign an uploaded ephemeral S3 object with test C2PA via the TPS.
 
@@ -231,6 +257,10 @@ def sign_c2pa_s3_test(
         media_input_s3: Opaque reference returned by :func:`get_c2pa_s3_upload_url`.
         actions: Ordered list of ``[action_name, params]`` pairs (default ``[]``).
         assertions: List of ``[assertion_name, params]`` pairs (default ``[]``).
+        manifest_title: Optional active-manifest title (``dc:title``); see the
+            module docstring for when to set this explicitly.
+        ingredient_title: Optional ``parentOf`` ingredient title (``dc:title``);
+            see the module docstring for when to set this explicitly.
 
     Returns:
         Presigned S3 download URL for the signed output media.
@@ -244,6 +274,8 @@ def sign_c2pa_s3_test(
         media_input_s3,
         actions=actions,
         assertions=assertions,
+        manifest_title=manifest_title,
+        ingredient_title=ingredient_title,
     )
 
 
@@ -254,8 +286,13 @@ def sign_c2pa_via_s3(
     actions: list | None = None,
     assertions: list | None = None,
     duration: str | None = None,
+    manifest_title: str | None = None,
+    ingredient_title: str | None = None,
 ) -> bytes:
     """Upload, production-sign, and download media through the ephemeral S3 flow.
+
+    Requires completed Organization Validation for the caller's org; the API
+    returns 403 otherwise.
 
     This convenience helper composes the low-level helpers:
     :func:`get_c2pa_s3_upload_url` and :func:`sign_c2pa_s3`.
@@ -267,6 +304,10 @@ def sign_c2pa_via_s3(
         actions: Ordered list of ``[action_name, params]`` pairs (default ``[]``).
         assertions: List of ``[assertion_name, params]`` pairs (default ``[]``).
         duration: Optional server-supported S3 URL duration. Currently ``"5m"``.
+        manifest_title: Optional active-manifest title (``dc:title``); see the
+            module docstring for when to set this explicitly.
+        ingredient_title: Optional ``parentOf`` ingredient title (``dc:title``);
+            see the module docstring for when to set this explicitly.
 
     Returns:
         Signed media bytes downloaded from the returned S3 output URL.
@@ -281,6 +322,8 @@ def sign_c2pa_via_s3(
         upload.media_input_s3,
         actions=actions,
         assertions=assertions,
+        manifest_title=manifest_title,
+        ingredient_title=ingredient_title,
     )
     return _download_c2pa_s3_media(signed_output.media_output_s3)
 
@@ -292,6 +335,8 @@ def sign_c2pa_via_s3_test(
     actions: list | None = None,
     assertions: list | None = None,
     duration: str | None = None,
+    manifest_title: str | None = None,
+    ingredient_title: str | None = None,
 ) -> bytes:
     """Upload, test-sign, and download media through the ephemeral S3 flow.
 
@@ -305,6 +350,10 @@ def sign_c2pa_via_s3_test(
         actions: Ordered list of ``[action_name, params]`` pairs (default ``[]``).
         assertions: List of ``[assertion_name, params]`` pairs (default ``[]``).
         duration: Optional server-supported S3 URL duration. Currently ``"5m"``.
+        manifest_title: Optional active-manifest title (``dc:title``); see the
+            module docstring for when to set this explicitly.
+        ingredient_title: Optional ``parentOf`` ingredient title (``dc:title``);
+            see the module docstring for when to set this explicitly.
 
     Returns:
         Signed media bytes downloaded from the returned S3 output URL.
@@ -319,6 +368,8 @@ def sign_c2pa_via_s3_test(
         upload.media_input_s3,
         actions=actions,
         assertions=assertions,
+        manifest_title=manifest_title,
+        ingredient_title=ingredient_title,
     )
     return _download_c2pa_s3_media(signed_output.media_output_s3)
 
@@ -346,14 +397,23 @@ def sign_c2pa(
     media_bytes: bytes,
     actions: list | None = None,
     assertions: list | None = None,
+    manifest_title: str | None = None,
+    ingredient_title: str | None = None,
 ) -> bytes:
     """Sign a media file with production C2PA via the TPS.
+
+    Requires completed Organization Validation for the caller's org; the API
+    returns 403 otherwise.
 
     Args:
         api_key: API key with scope ``c2pa-sign-prod`` (``X-API-Key`` header).
         media_bytes: Raw bytes of the media file to sign.
         actions: Ordered list of ``[action_name, params]`` pairs (default ``[]``).
         assertions: List of ``[assertion_name, params]`` pairs (default ``[]``).
+        manifest_title: Optional active-manifest title (``dc:title``); see the
+            module docstring for when to set this explicitly.
+        ingredient_title: Optional ``parentOf`` ingredient title (``dc:title``);
+            see the module docstring for when to set this explicitly.
 
     Returns:
         Signed media bytes.
@@ -367,6 +427,8 @@ def sign_c2pa(
         media_bytes,
         actions=actions,
         assertions=assertions,
+        manifest_title=manifest_title,
+        ingredient_title=ingredient_title,
     )
 
 
@@ -375,6 +437,8 @@ def sign_c2pa_test(
     media_bytes: bytes,
     actions: list | None = None,
     assertions: list | None = None,
+    manifest_title: str | None = None,
+    ingredient_title: str | None = None,
 ) -> bytes:
     """Sign a media file with C2PA via the TPS test endpoint.
 
@@ -383,6 +447,10 @@ def sign_c2pa_test(
         media_bytes: Raw bytes of the media file to sign.
         actions: Ordered list of ``[action_name, params]`` pairs (default ``[]``).
         assertions: List of ``[assertion_name, params]`` pairs (default ``[]``).
+        manifest_title: Optional active-manifest title (``dc:title``); see the
+            module docstring for when to set this explicitly.
+        ingredient_title: Optional ``parentOf`` ingredient title (``dc:title``);
+            see the module docstring for when to set this explicitly.
 
     Returns:
         Signed media bytes.
@@ -396,6 +464,8 @@ def sign_c2pa_test(
         media_bytes,
         actions=actions,
         assertions=assertions,
+        manifest_title=manifest_title,
+        ingredient_title=ingredient_title,
     )
 
 
@@ -425,6 +495,8 @@ def sign_c2pa_distributed_test(
     tsa_api_key: str | None = None,
     trufo_tsa_url: str | None = None,
     trufo_api_url: str = "https://api.trufo.ai",
+    manifest_title: str | None = None,
+    ingredient_title: str | None = None,
 ) -> bytes:
     """Sign media locally using the Trufo test remote-signing endpoint.
 
@@ -442,6 +514,10 @@ def sign_c2pa_distributed_test(
         trufo_tsa_url: Optional override for the Trufo TSA URL (advanced use).
         trufo_api_url: Base URL for the Trufo API. Controls the preprocess,
             claim-sign, and CAWG identity-sign endpoints.
+        manifest_title: Optional active-manifest title (``dc:title``); see the
+            module docstring for when to set this explicitly.
+        ingredient_title: Optional ``parentOf`` ingredient title (``dc:title``);
+            see the module docstring for when to set this explicitly.
 
     Returns:
         Signed media bytes.
@@ -466,6 +542,8 @@ def sign_c2pa_distributed_test(
         ocsp_stapler=ocsp_stapler_mod.OcspStapler(),
         trufo_api_url=trufo_api_url,
         test=True,
+        manifest_title=manifest_title,
+        ingredient_title=ingredient_title,
     )
     return signed
 
@@ -479,12 +557,15 @@ def sign_c2pa_distributed(
     tsa_api_key: str | None = None,
     trufo_tsa_url: str | None = None,
     trufo_api_url: str = "https://api.trufo.ai",
+    manifest_title: str | None = None,
+    ingredient_title: str | None = None,
 ) -> bytes:
     """Sign media locally using the Trufo production remote-signing endpoint.
 
     The media claim is built on the client while the C2PA claim-signing key
     stays server-side. This helper requires the optional ``trufo[provenance]``
-    dependency group.
+    dependency group. Requires completed Organization Validation for the
+    caller's org; the API returns 403 otherwise.
 
     Args:
         api_key: API key with scope ``c2pa-sign-prod``.
@@ -496,6 +577,10 @@ def sign_c2pa_distributed(
         trufo_tsa_url: Optional override for the Trufo TSA URL (advanced use).
         trufo_api_url: Base URL for the Trufo API. Controls the preprocess,
             claim-sign, and CAWG identity-sign endpoints.
+        manifest_title: Optional active-manifest title (``dc:title``); see the
+            module docstring for when to set this explicitly.
+        ingredient_title: Optional ``parentOf`` ingredient title (``dc:title``);
+            see the module docstring for when to set this explicitly.
 
     Returns:
         Signed media bytes.
@@ -520,5 +605,7 @@ def sign_c2pa_distributed(
         ocsp_stapler=ocsp_stapler_mod.OcspStapler(),
         trufo_api_url=trufo_api_url,
         test=False,
+        manifest_title=manifest_title,
+        ingredient_title=ingredient_title,
     )
     return signed
