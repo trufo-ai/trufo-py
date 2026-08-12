@@ -4,6 +4,7 @@
 from trufo.api.tca.certs_c2pa import create_instance, register_credential, request_c2pa_cert
 from trufo.api.tca.certs_cawg_interim import request_cawg_interim_cert
 from trufo.api.tca.certs_test import request_c2pa_test_cert, request_cawg_test_cert
+from trufo.api.tps.bind import bind_commit_test, bind_watermark_test
 from trufo.api.tps.recover import recover_content
 from trufo.api.tps.sign_c2pa import (
     sign_c2pa,
@@ -17,10 +18,12 @@ from trufo.crypt.keygen import generate_keypair
 from trufo.util.credentials import load_api_key, save_api_key
 from trufo.util.warnings import TrufoServerWarning
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "__version__",
+    "bind_commit_test",
+    "bind_watermark_test",
     "create_instance",
     "generate_keypair",
     "load_api_key",
