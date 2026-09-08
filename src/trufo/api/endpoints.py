@@ -21,7 +21,6 @@ TRUFO_OCSP_URL = "https://ocsp.trufo.ai"
 # Overridable so the flow can be exercised against a non-production webapp; the
 # API base URL is chosen separately via TrufoSession(base_api_url=...).
 TRUFO_APP_URL = os.environ.get("TRUFO_APP_URL", "https://app.trufo.ai")
-TRUFO_APP_URL_TEST = "https://app-test.trufo.ai"
 
 # account / device auth (RFC 8628 — browser on a DIFFERENT machine)
 DEVICE_AUTHORIZE = "/account/device/authorize"
@@ -46,7 +45,11 @@ TPS_C2PA_SIGN = "/c2pa/sign"
 TPS_C2PA_SIGN_TEST = "/test/c2pa/sign"
 TPS_C2PA_GET_S3_URL = "/c2pa/io/get-s3-url"
 TPS_CONTENT_RECOVER = "/content/recover"
+TPS_CONTENT_GET = "/content/get"
+TPS_CONTENT_LIST = "/content/list"
+TPS_CONTENT_STATUS = "/content/status"
 TPS_BIND_WATERMARK = "/bind/watermark"
+TPS_BIND_RESERVE = "/bind/reserve"
 TPS_BIND_COMMIT = "/bind/commit"
 TPS_C2PA_AI_DISCLOSURE_ADD = "/c2pa/ai-disclosure/add"
 TPS_C2PA_AI_DISCLOSURE_LIST = "/c2pa/ai-disclosure/list"
