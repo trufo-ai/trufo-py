@@ -4,14 +4,15 @@
 """Unit tests for TPS C2PA signing helpers."""
 
 import base64
+import functools
 import types
 from unittest.mock import MagicMock, patch
 
 import pytest
 from trufo import GetS3UploadURLResult, SignC2PAS3Result
 from trufo.api.endpoints import (
-    TPS_GET_S3_UPLOAD_URL,
-    TPS_C2PA_SIGN,
+    TPS_C2PA_SIGN_PATH,
+    TPS_GET_S3_UPLOAD_URL_PATH,
     TRUFO_API_URL,
     TRUFO_API_URL_TEST,
 )
@@ -34,6 +35,8 @@ from trufo.api.tps.sign_c2pa import (
 )
 from trufo.c2pa import (
     ManifestSettings,
+    SignedIngredientPolicy,
+    SignedInputPolicy,
     ThumbnailPolicy,
     ThumbnailSettings,
     ThumbnailSize,
@@ -162,11 +165,13 @@ class TestDirectC2PASigning:
                 ),
             ),
             branded_gp_id="gp_x",
+            signed_input_policy=SignedInputPolicy.KEEP,
+            signed_ingredient_policy=SignedIngredientPolicy.KEEP,
         )
 
         assert result == signed
         mock_post.assert_called_once_with(
-            TRUFO_API_URL + TPS_C2PA_SIGN,
+            TRUFO_API_URL + TPS_C2PA_SIGN_PATH,
             json={
                 "media_input": base64.b64encode(b"input-media").decode(),
                 "actions": [
@@ -185,6 +190,8 @@ class TestDirectC2PASigning:
                     },
                 },
                 "branded_gp_id": "gp_x",
+                "signed_input_policy": "keep",
+                "signed_ingredient_policy": "keep",
             },
             headers=_expected_headers("prod-key"),
             timeout=60,
@@ -211,7 +218,7 @@ class TestDirectC2PASigning:
 
         assert result == signed
         mock_post.assert_called_once_with(
-            TRUFO_API_URL_TEST + TPS_C2PA_SIGN,
+            TRUFO_API_URL_TEST + TPS_C2PA_SIGN_PATH,
             json={
                 "media_input": base64.b64encode(b"input-media").decode(),
                 "actions": [],
@@ -258,6 +265,8 @@ class TestRemoteC2PASigning:
                 thumbnail_settings=ThumbnailSettings(size=ThumbnailSize.HIGH)
             ),
             branded_gp_id="gp_x",
+            signed_input_policy="keep",
+            signed_ingredient_policy="keep",
         )
 
         assert result == b"signed-test"
@@ -274,6 +283,8 @@ class TestRemoteC2PASigning:
             "ingredient_title": None,
             "branded_gp_id": "gp_x",
             "manifest_settings": {"thumbnail_settings": {"policy": "auto", "size": "high"}},
+            "signed_input_policy": "keep",
+            "signed_ingredient_policy": "keep",
         }
 
     def test_prod_signing_delegates_with_endpoint_overrides(self, monkeypatch):
@@ -304,6 +315,8 @@ class TestRemoteC2PASigning:
         kwargs = calls["generate_claim_remote"]["kwargs"]
         assert kwargs["test"] is False
         assert kwargs["trufo_api_url"] == TRUFO_API_URL
+        assert "signed_input_policy" not in kwargs
+        assert "signed_ingredient_policy" not in kwargs
 
     @pytest.mark.parametrize("signer", _REMOTE_SIGNERS)
     def test_returns_signed_bytes_discarding_orchestrator_warnings(self, monkeypatch, signer):
@@ -394,7 +407,7 @@ class TestS3C2PASigning:
             duration="5m",
         )
         mock_post.assert_called_once_with(
-            TRUFO_API_URL + TPS_GET_S3_UPLOAD_URL,
+            TRUFO_API_URL + TPS_GET_S3_UPLOAD_URL_PATH,
             json={"mime_type": "image/jpeg", "duration": "5m"},
             headers=_expected_headers("api-key"),
             timeout=60,
@@ -414,7 +427,7 @@ class TestS3C2PASigning:
 
         assert result.task_id == "task-1"
         mock_post.assert_called_once_with(
-            TRUFO_API_URL + TPS_C2PA_SIGN,
+            TRUFO_API_URL + TPS_C2PA_SIGN_PATH,
             json={
                 "media_input_s3": "signed-input-reference",
                 "execution_mode": "task",
@@ -441,9 +454,13 @@ class TestS3C2PASigning:
             execution_mode=ExecutionMode.TASK,
             mime_type="image/jpeg",
             branded_gp_id="gp_x",
+            signed_input_policy="keep",
+            signed_ingredient_policy="keep",
         )
 
         assert mock_post.call_args.kwargs["json"]["branded_gp_id"] == "gp_x"
+        assert mock_post.call_args.kwargs["json"]["signed_input_policy"] == "keep"
+        assert mock_post.call_args.kwargs["json"]["signed_ingredient_policy"] == "keep"
 
     @patch("trufo.api.tps.sign_c2pa.requests.post")
     def test_s3_request_and_test_signing_reject_before_network(self, mock_post):
@@ -508,6 +525,8 @@ class TestS3C2PASigning:
             manifest_title=None,
             ingredient_title=None,
             manifest_settings=None,
+            signed_input_policy=None,
+            signed_ingredient_policy=None,
             execution_mode=ExecutionMode.TASK,
             wait_seconds=600,
             trufo_api_url=TRUFO_API_URL,
@@ -558,15 +577,19 @@ class TestS3C2PASigning:
                 "image/jpeg",
                 trufo_api_url=trufo_api_url,
                 execution_mode=ExecutionMode.TASK,
+                signed_input_policy="auto",
+                signed_ingredient_policy="auto",
             )
             == b"s3-signed"
         )
 
         assert [call.args[0] for call in mock_post.call_args_list] == [
-            trufo_api_url + TPS_C2PA_SIGN,
-            trufo_api_url + TPS_GET_S3_UPLOAD_URL,
-            trufo_api_url + TPS_C2PA_SIGN,
+            trufo_api_url + TPS_C2PA_SIGN_PATH,
+            trufo_api_url + TPS_GET_S3_UPLOAD_URL_PATH,
+            trufo_api_url + TPS_C2PA_SIGN_PATH,
         ]
+        assert mock_post.call_args_list[2].kwargs["json"]["signed_input_policy"] == "auto"
+        assert mock_post.call_args_list[2].kwargs["json"]["signed_ingredient_policy"] == "auto"
         mock_wait.assert_called_once_with("prod-key", "task-1", wait_seconds=600, trufo_api_url=trufo_api_url)
 
 
@@ -651,6 +674,33 @@ class TestRequestValidation:
             validator(bad)
 
     @pytest.mark.parametrize(
+        "signer",
+        [
+            sign_c2pa,
+            functools.partial(sign_c2pa, execution_mode=ExecutionMode.TASK, mime_type="image/jpeg"),
+            sign_c2pa_distributed,
+            sign_c2pa_distributed_test,
+        ],
+        ids=["request", "task", "distributed", "distributed_test"],
+    )
+    @pytest.mark.parametrize(
+        "argument, match",
+        [
+            ("signed_input_policy", "SignedInputPolicy"),
+            ("signed_ingredient_policy", "SignedIngredientPolicy"),
+        ],
+    )
+    @patch("trufo.api.tps.sign_c2pa.require_provenance_module")
+    @patch("trufo.api.tps.sign_c2pa.requests.post")
+    def test_invalid_signed_policy_rejected_before_request(
+        self, mock_post, mock_import, signer, argument, match
+    ):
+        with pytest.raises(ValueError, match=match):
+            signer("api-key", b"input-media", **{argument: "maybe"})
+        mock_post.assert_not_called()
+        mock_import.assert_not_called()
+
+    @pytest.mark.parametrize(
         "params",
         [
             {},
@@ -659,6 +709,7 @@ class TestRequestValidation:
             {"effort_policy": "best_effort"},
             {"effort": "require"},  # deprecated alias, still accepted
             {"mode": "provenance"},
+            {"wid_allocation_mode": "per_ai_system"},
         ],
     )
     def test_valid_watermark_action_accepted(self, params):
@@ -673,6 +724,8 @@ class TestRequestValidation:
             ({"effort": "require", "effort_policy": "require"}, "not both"),
             ({"apply": True}, "replaced by 'effort_policy'"),
             ({"mode": "attestation"}, "mode"),
+            ({"wid_allocation_mode": "provenance"}, "WatermarkIDAllocationMode"),
+            ({"mode": "provenance", "wid_allocation_mode": "per_embed"}, "'mode', not both"),
             ({"ai_compliance_label": "ai_generated"}, "Unsupported watermark parameter"),
             (
                 {"mode": "provenance", "ai_compliance_label": "ai_generated"},
@@ -694,6 +747,10 @@ class TestRequestValidation:
     def test_unsupported_mode_is_not_tolerated(self, effort):
         with pytest.raises(NotImplementedError, match="Compliance watermarking"):
             _validate_actions([["watermark", {"mode": "compliance", "effort_policy": effort}]])
+
+    def test_per_asset_allocation_rejected(self):
+        with pytest.raises(NotImplementedError, match="Per-asset watermark ID allocation"):
+            _validate_actions([["watermark", {"wid_allocation_mode": "per_asset"}]])
 
     def test_duplicate_watermark_action_rejected(self):
         with pytest.raises(ValueError, match="At most one watermark action"):
