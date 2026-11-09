@@ -50,7 +50,7 @@ For what watermarking bills, see [watermark billing](../api/api_c2pa.md#watermar
 
 <!-- TODO(sunset-2027-01-31): the deprecated mode paragraph goes; successor wid_allocation_mode -->
 
-The `mode` parameter (`WatermarkMode`) is deprecated: until 2027-01-31T00:00:00+00:00, `"provenance"` means `"per_embed"`, with a warning, and from that instant `mode` is refused (400). trufo 2.1 and earlier send `mode` on every `/bind/watermark` call (`bind_watermark`, `submit_bind_watermark`, `bind_watermark_test`; not `bind_reserve`) and do not show the warning, so upgrade to trufo 2.2.0 before then. Over HTTP, drop `"mode": "provenance"` (`per_embed` is the default). The notices and refusals are listed under [`watermark`](../api/api_c2pa.md#watermark).
+The `mode` parameter (`WatermarkMode`) is deprecated: until 2027-01-31T23:59:00+00:00, `"provenance"` means `"per_embed"`, with a warning, and from that instant `mode` is refused (400). trufo 2.1 and earlier send `mode` on every `/bind/watermark` call (`bind_watermark`, `submit_bind_watermark`, `bind_watermark_test`; not `bind_reserve`) and do not show the warning, so upgrade to trufo 2.2.0 before then. Over HTTP, drop `"mode": "provenance"` (`per_embed` is the default). The notices and refusals are listed under [`watermark`](../api/api_c2pa.md#watermark).
 
 ### Examples
 
@@ -242,7 +242,7 @@ See [api_c2pa.md](../api/api_c2pa.md#signing-modes) for the full flow comparison
 - A per-embed mark: the stored C2PA manifest store (`manifest_bytes`) when one has been captured.
 - A per-AI-system mark: `ai_involvement` and `ai_system`, the AI system's public information (name, version, model disclosure and, while your Organization Validation is active, your organization's validated legal name), which anyone with a recover key can see; your own organization also sees its `ai_system_id` and `status`.
 
-`oid` is set when the mark belongs to your own organization. `recover_content()` requires an API key with the `content-recover-test` scope (test host) or `content-recover-prod` scope (production hosts); each key works only against its own host tier.
+When the mark belongs to your own organization, `oid` is set and, for a per-embed mark, the result's `status` says whether its watermark ID is `active` or `inactive` ([content records](../api/api_c2pa.md#content-records)). `recover_content()` requires an API key with the `content-recover-test` scope (test host) or `content-recover-prod` scope (production hosts); each key works only against its own host tier.
 
 `recover_content()` defaults to the production host, so test-host recovery — which is what pairs with the test signing flows on this page — must pass the test host explicitly:
 
@@ -306,7 +306,7 @@ A per-AI-system bind has nothing to commit: once you have signed the marked medi
 
 The SDK raises these as `NotImplementedError` before sending; over HTTP, the API returns them with a 501. Use `wid_allocation_mode` `"per_embed"` or `"per_ai_system"`.
 
-**A warning that the watermark `mode` parameter is deprecated, or `UnsupportedParameter: the watermark 'mode' parameter is no longer supported (expired 2027-01-31T00:00:00+00:00). Please use 'wid_allocation_mode'.`**
+**A warning that the watermark `mode` parameter is deprecated, or `UnsupportedParameter: the watermark 'mode' parameter is no longer supported (expired 2027-01-31T23:59:00+00:00). Please use 'wid_allocation_mode'.`**
 
 Remove `mode` (`per_embed` is the default), or upgrade to trufo 2.2.0 and use `wid_allocation_mode`. trufo 2.1 and earlier refuse `wid_allocation_mode` in `sign_c2pa` before sending, and send `mode` on every `/bind/watermark` call, so binds from them need the upgrade.
 

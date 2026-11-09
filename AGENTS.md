@@ -28,7 +28,7 @@ systems, and certificate enrollment.
   and `wid_allocation_mode` = `per_embed` (default) / `per_ai_system` (needs an
   `ai_system` entry) selecting the watermark ID (`WatermarkIDAllocationMode`;
   `per_asset` raises `NotImplementedError`). `mode` / `WatermarkMode` is a deprecated
-  alias until 2027-01-31T00:00:00+00:00.
+  alias until 2027-01-31T23:59:00+00:00.
   <!-- TODO(sunset-2027-01-31): the mode sentence goes; successor wid_allocation_mode -->
   Format policy: see `docs/api/media_format_support.md`; do not duplicate its tables.
 - Routes: **C2PA Signing, Cloud / Local** (Trufo signs; `sign_c2pa`,
@@ -54,7 +54,8 @@ systems, and certificate enrollment.
 - `sign_c2pa_distributed_test()` uses the test remote signing endpoint and requires
   a `c2pa-sign-test` API key.
 - Test signing runs on its own host (`test.api.trufo.ai`, `TRUFO_API_URL_TEST`), which
-  serves the content routes (signing, recovery, binding), not the registries. The
+  serves the content routes (signing, recovery, binding) and the certificate test flow
+  (`request_c2pa_cert_test`), not the registries. The
   production hosts refuse test keys for Local mode and upload links (410); the legacy
   `/test/c2pa/sign` path answers 410.
 
