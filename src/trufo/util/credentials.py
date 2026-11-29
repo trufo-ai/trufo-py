@@ -39,19 +39,20 @@ Trufo dashboard.
 """
 
 import json
+import logging
 import os
-import stat
+import tempfile
 from enum import Enum
 from pathlib import Path
 
 from trufo.api.session import TrufoSession
 from trufo.util.deprecation import deprecated_aliases
 
+logger = logging.getLogger(__name__)
+
 CONFIG_DIR = Path.home() / ".trufo"
 CREDENTIALS_DIR = CONFIG_DIR / "credentials"
 SESSION_FILE = CONFIG_DIR / "session"
-
-_FILE_PERMISSIONS = stat.S_IRUSR | stat.S_IWUSR  # 0o600
 
 
 class TrufoAPIKey(str, Enum):
@@ -67,7 +68,7 @@ class TrufoAPIKey(str, Enum):
     TSA = "tsa"
 
 
-# env var name and file path for each key type
+# env var name and file name for each key type
 _SESSION_ACCESS_TOKEN_ENV_VAR = "TRUFO_ACCESS_TOKEN"
 _SESSION_REFRESH_TOKEN_ENV_VAR = "TRUFO_REFRESH_TOKEN"
 
@@ -82,23 +83,37 @@ _API_KEY_ENV_VARS = {
     TrufoAPIKey.WATERMARK_PROD: "TRUFO_WATERMARK_PROD_API_KEY",
     TrufoAPIKey.TSA: "TRUFO_TSA_API_KEY",
 }
-_API_KEY_FILES = {
-    TrufoAPIKey.TRUFO_API: CREDENTIALS_DIR / "trufo_api_key",
-    TrufoAPIKey.C2PA_SIGN_PROD: CREDENTIALS_DIR / "c2pa_sign_prod_api_key",
-    TrufoAPIKey.C2PA_SIGN_TEST: CREDENTIALS_DIR / "c2pa_sign_test_api_key",
-    TrufoAPIKey.CONTENT_RECOVER_TEST: CREDENTIALS_DIR / "content_recover_test_api_key",
-    TrufoAPIKey.CONTENT_RECOVER_PROD: CREDENTIALS_DIR / "content_recover_prod_api_key",
-    TrufoAPIKey.WATERMARK_TEST: CREDENTIALS_DIR / "watermark_test_api_key",
-    TrufoAPIKey.WATERMARK_PROD: CREDENTIALS_DIR / "watermark_prod_api_key",
-    TrufoAPIKey.TSA: CREDENTIALS_DIR / "tsa_api_key",
+# joined to CREDENTIALS_DIR when used
+_API_KEY_FILENAMES = {
+    TrufoAPIKey.TRUFO_API: "trufo_api_key",
+    TrufoAPIKey.C2PA_SIGN_PROD: "c2pa_sign_prod_api_key",
+    TrufoAPIKey.C2PA_SIGN_TEST: "c2pa_sign_test_api_key",
+    TrufoAPIKey.CONTENT_RECOVER_TEST: "content_recover_test_api_key",
+    TrufoAPIKey.CONTENT_RECOVER_PROD: "content_recover_prod_api_key",
+    TrufoAPIKey.WATERMARK_TEST: "watermark_test_api_key",
+    TrufoAPIKey.WATERMARK_PROD: "watermark_prod_api_key",
+    TrufoAPIKey.TSA: "tsa_api_key",
 }
 
 
 def _write_private(path: Path, content: str) -> None:
-    """Write a file with 0600 permissions."""
+    """Atomically write a file created with 0600 permissions on POSIX."""
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8")
-    path.chmod(_FILE_PERMISSIONS)
+    # mkstemp creates the file with 0600 permissions on POSIX without os.chmod(fd),
+    # which is unsupported on Windows prior to Python 3.13
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def _resolve_api_key_type(key_type: str | TrufoAPIKey) -> TrufoAPIKey:
@@ -139,7 +154,7 @@ def load_api_key(key_type: str | TrufoAPIKey) -> str | None:
     if env_key:
         return env_key.strip()
 
-    key_file = _API_KEY_FILES[kt]
+    key_file = CREDENTIALS_DIR / _API_KEY_FILENAMES[kt]
     if key_file.exists():
         content = key_file.read_text(encoding="utf-8").strip()
         if content:
@@ -159,7 +174,7 @@ def save_api_key(key_type: str | TrufoAPIKey, api_key: str) -> None:
         ValueError: If *key_type* is not a valid API key type.
     """
     kt = _resolve_api_key_type(key_type)
-    _write_private(_API_KEY_FILES[kt], api_key + "\n")
+    _write_private(CREDENTIALS_DIR / _API_KEY_FILENAMES[kt], api_key + "\n")
 
 
 # --- Session tokens ---
@@ -189,12 +204,31 @@ def load_session() -> TrufoSession:
         except json.JSONDecodeError as exc:
             raise RuntimeError(f"Corrupt session file ({SESSION_FILE}): {exc}") from exc
         try:
-            return TrufoSession(
-                access_token=data["access_token"],
-                refresh_token=data["refresh_token"],
-            )
+            access_token = data["access_token"]
+            refresh_token = data["refresh_token"]
         except KeyError as exc:
             raise RuntimeError(f"Session file ({SESSION_FILE}) missing key: {exc}") from exc
+
+        expected_refresh = refresh_token
+
+        def _persist_if_unchanged(session: TrufoSession) -> None:
+            nonlocal expected_refresh
+            try:
+                if not SESSION_FILE.exists():
+                    return
+                current = json.loads(SESSION_FILE.read_text(encoding="utf-8"))
+                if current.get("refresh_token") != expected_refresh:
+                    return
+                save_session(session)
+                expected_refresh = session.refresh_token
+            except (OSError, json.JSONDecodeError) as exc:
+                logger.warning("Could not persist refreshed session tokens: %s", exc)
+
+        return TrufoSession(
+            access_token=access_token,
+            refresh_token=refresh_token,
+            on_refresh=_persist_if_unchanged,
+        )
 
     raise RuntimeError(
         f"No session found. Run 'trufo login' or set {_SESSION_ACCESS_TOKEN_ENV_VAR} + {_SESSION_REFRESH_TOKEN_ENV_VAR}."

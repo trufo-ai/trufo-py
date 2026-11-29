@@ -1,103 +1,76 @@
 # trufo-py
 
-Python SDK for the Trufo Provenance Service (TPS). Provides helpers for C2PA
-signing, CAWG identity and metadata assertions, AI labeling with registered AI
-systems, and certificate enrollment.
+Python SDK for the Trufo Provenance Platform — C2PA Content Credentials, Pawprint invisible watermarking, and Trufo Certificate Authority (TCA) services (certificates, RFC 3161 timestamping, and OCSP).
 
 ## Key facts for AI assistants
 
-- Current version: see `pyproject.toml` (`version = "X.Y.Z"`).
-- The local-engine extras require **Linux x86_64 or arm64 (glibc 2.28+) +
-  CPython 3.10 to 3.15** — trufo-provenance is published as Linux wheels (manylinux_2_28,
-  x86_64 and aarch64).
-  The base `trufo` package is pure Python (3.10+, any platform). Two tiers:
-  `local-sign-only` (C2PA Signing in Local mode, no watermark engine, no torch) and
-  `local-full` (adds `trufo-pawprint` + torch for local watermark embedding);
-  `provenance` is the legacy alias of `local-sign-only`. Installing either needs an
-  `sdk-download` key; signing needs `libmagic`, and `ffprobe` for audio or video. See
-  `docs/local/python.md`.
-- The Docker image `ghcr.io/trufo-ai/trufo-local` runs C2PA Signing in Local mode as
-  an HTTP service: `POST /c2pa/sign` names input and output files by path. Two
-  images: the signing-only image (`2.4`, the shipped default) and the full image
-  (`2.4-full`), which adds watermark embedding, on CPU only; neither has the `/bind`
-  routes. The `sdk-download` key goes in its `.env`; the `c2pa-sign-*` key is sent
-  with each request and never stored. Source in `trufo-local/`; guide
-  `docs/local/docker.md`.
-- Watermarking is **off by default**; a `["watermark", {...}]` action requests it, with
-  `effort_policy` = `require` (bare default) / `require_if_supported` / `best_effort`
-  setting failure tolerance (`WatermarkEffort` enum; `effort` is a deprecated alias)
-  and `wid_allocation_mode` = `per_embed` (default) / `per_ai_system` (needs an
-  `ai_system` entry) selecting the watermark ID (`WatermarkIDAllocationMode`;
-  `per_asset` raises `NotImplementedError`). `mode` / `WatermarkMode` is a deprecated
-  alias until 2027-01-31T23:59:00+00:00.
-  <!-- TODO(sunset-2027-01-31): the mode sentence goes; successor wid_allocation_mode -->
-  Format policy: see `docs/api/media_format_support.md`; do not duplicate its tables.
-- The media actions `resize`, `crop`, `trim`, `transcode` and `repackage` are
-  performed by Trufo, which records the C2PA action for what each did, or nothing
-  when the file already is as asked. Parameters: `docs/api/api_c2pa.md#actions`;
-  inputs and what each target keeps: `docs/api/media_format_support.md#media-actions`.
-  In Local mode, `resize`, `crop`, `trim`, `repackage` and `transcode` parameters
-  other than `target_mime_type` need trufo-provenance 2.4.0; audio and video need
-  FFmpeg.
-- Routes: **C2PA Signing, Cloud / Local** (Trufo signs; `sign_c2pa_cloud`,
-  `sign_c2pa_local`) and **Watermarking, Cloud / Local** (the caller signs with
-  their own certificate; `bind_watermark` → `bind_commit`, or `bind_reserve` →
-  `watermark_media` → `bind_commit`); prose says "Cloud mode" / "Local mode".
-  Production bind needs a `watermark-prod` key, a C2PA Signing or
-  Watermark API plan, and completed Organization Validation; `_test` variants use the
-  test host with `watermark-test`. Commit is required for per-embed (soft-binding
-  assertion + `c2pa.watermarked.bound`) and optional for per-AI-system
-  (`c2pa.watermarked.unbound`); a manifest that does not declare its mark commits
-  with a warning.
-- In code: the signers name their mode (`sign_c2pa_cloud`, `sign_c2pa_local`), and
-  the watermark functions (`bind_*`, `watermark_media`) do not. The `origin` values
-  keep the older hosted/distributed spelling (`c2pa_hosted`, `c2pa_distributed`,
-  `bind_hosted`, `bind_distributed`); tpts/lpts/tpls/lpls in docstrings.
-- Every production sign or bind creates a content record. `get_content` looks one up by
-  `cid`, `wid`, or `mid`; `list_content` pages them oldest first (status / origin / creation
-  window filters, ≤100 per page); `set_content_status(api_key, "inactive", wid=...)`
-  withdraws a mark from public soft-binding resolution and from the daily count of
-  active IDs (billed per active ID per year). Production hosts only; no plan
-  required.
-- `sign_c2pa_local()` uses the production remote signing endpoint and requires
-  completed Organization Validation plus a `c2pa-sign-prod` API key.
-- `sign_c2pa_local_test()` uses the test remote signing endpoint and requires
-  a `c2pa-sign-test` API key.
-- Test signing runs on its own host (`test.api.trufo.ai`, `TRUFO_API_URL_TEST`), which
-  serves the content routes (signing, recovery, binding) and the certificate test flow
-  (`request_c2pa_cert_test`), not the registries. The
-  production hosts refuse test keys for Local mode and upload links (410); the legacy
-  `/test/c2pa/sign` path answers 410.
+- **Current version:** see `pyproject.toml` (`version = "X.Y.Z"`).
+- **Test host first:** Use `https://test.api.trufo.ai` (`TRUFO_API_URL_TEST`) with `-test` API keys (`c2pa-sign-test`, `watermark-test`, `content-recover-test`) during development. It needs no Organization Validation (OV) or paid plan, and outputs carry a test certificate. Production signing (`api.trufo.ai`, `eu.api.trufo.ai`) is metered and retries are not deduplicated (see `docs/topics/error-handling.md`).
+- **Two credential models:**
+  - **Data plane (`X-API-Key`):** signing, watermarking, recovery, and TSA (`load_api_key()`).
+  - **Control plane & certificate management (`Authorization: Bearer`):** MFA-verified session from `trufo login --device` (`load_session()`), **except** `POST /ra/c2pa/csr-jwt`, which authenticates with an instance-key `client_assertion` JWS.
+- **Human-only actions in `app.trufo.ai`:** account registration and MFA setup, switching active organization (then re-run `trufo login`), accepting legal agreements (*Trufo Library License*, *Created Assertion Acknowledgement*), final submission of OV / BPV / PV (drafts and document uploads can be prepared via API), and approving `trufo login --device`. Stop and report required human actions on `403 MFARequired`, `403 MissingOrganizationValidation`, `403 NoEligiblePlan`, or missing-agreement `403`s instead of retrying.
+- **Local-engine extras:** Require **Linux x86_64 or arm64 (glibc 2.28+) + CPython 3.10–3.15** (`trufo-provenance` Linux wheels, `manylinux_2_28`). The base `trufo` package is pure Python (3.10+, any platform). Two tiers: `local-sign-only` (C2PA signing in Local mode, no watermark engine, no torch) and `local-full` (adds `trufo-pawprint` + torch for local watermark embedding; **requires Python 3.12+**); `provenance` is the legacy alias of `local-sign-only`. Installing either needs an `sdk-download` key configured against `packages.trufo.ai`; signing needs `libmagic`, and `ffprobe` / `FFmpeg` for audio or video. See `docs/topics/signing-local-python.md`.
+- **Docker image (`ghcr.io/trufo-ai/trufo-local`):** Runs C2PA Signing in Local mode as an HTTP service (`POST /c2pa/sign` by file path, plus `GET /health`). Two images: signing-only (`2.4`) and full (`2.4-full`, adds CPU watermark embedding); neither serves `/bind/*` or `/content/*`. The `sdk-download` key goes in `.env` (`TRUFO_SDK_DOWNLOAD_API_KEY`); the `c2pa-sign-*` key is sent per request and never stored. Source in `trufo-local/`; see `docs/topics/signing-local-docker.md`.
+- **Watermarking:** Off by default; a `["watermark", {...}]` action requests it, with `effort_policy` (`require` / `require_if_supported` / `best_effort`; `WatermarkEffort`; deprecated alias `effort`) and `wid_allocation_mode` (`per_embed` / `per_ai_system`; `WatermarkIDAllocationMode`; deprecated alias `mode` until `2027-01-31T23:59:00+00:00`). Format policy: see `docs/reference/media-formats.md`; do not duplicate its tables.
+- **Media actions:** `resize`, `crop`, `trim`, `transcode`, and `repackage` run in order and are no-ops when the input already matches. Parameters: `docs/reference/actions-and-assertions.md`; format support: `docs/reference/media-formats.md`.
+- **Routes:** **Managed Signing** (Cloud `sign_c2pa_cloud` / Local `sign_c2pa_local`) and **Standalone Watermarking** for in-house signers (`bind_watermark` → `bind_commit`, or `bind_reserve` → `watermark_media` → `bind_commit`). Production bind needs `watermark-prod`, a C2PA Signing or Watermark API plan, and active OV; `_test` variants use `test.api.trufo.ai` with `watermark-test`.
+- **Content records:** Every production sign or bind creates a content record (`get_content`, `list_content`, `set_content_status`). Production hosts only; no plan required.
+- **Test host routing:** `test.api.trufo.ai` serves signing, watermarking, recovery, and the certificate Test Flow (`request_c2pa_cert_test`), not registries (`/ai-system/*`, `/c2pa/software-agent/*`) or sign-in/refresh (`/account/*`). Production hosts refuse test keys in Local mode and upload links (`410`); legacy `/test/c2pa/sign` returns `410`.
 
 ## Documentation map
 
+### Guides (end-to-end setup)
+
+| Guide | File |
+| --- | --- |
+| 1. Choose Your Path to C2PA Implementation | `docs/guides/1-choose-your-path.md` |
+| 2. Trufo Account Setup | `docs/guides/2-trufo-account-setup.md` |
+| 3. Managed Signing Setup | `docs/guides/3-managed-signing-setup.md` |
+| 4. AI Labeling and Compliance | `docs/guides/4-ai-labeling-compliance.md` |
+| 5. C2PA Certificates | `docs/guides/5-c2pa-certificates.md` |
+| 6. Timestamps and OCSP | `docs/guides/6-timestamps-and-ocsp.md` |
+| 7. CAWG Identity | `docs/guides/7-cawg-identity.md` |
+| 8. Watermarking with Pawprint | `docs/guides/8-watermarking-with-pawprint.md` |
+
+### Topics (by technical capability, with runnable companion scripts)
+
 | Topic | File |
-|---|---|
-| Getting started | `README.md` |
-| Setup — install, credentials | `docs/quickstart/0_setup.md` |
-| Certificates (own signer) | `docs/quickstart/1_certs.md` |
-| C2PA signing, Cloud mode (direct, S3) | `docs/quickstart/2_c2pa_signing.md` |
-| C2PA signing, Local mode: Python SDK | `docs/local/python.md` |
-| C2PA signing, Local mode: Docker image | `docs/local/docker.md` |
-| AI labeling | `docs/quickstart/3_ai_labeling.md` |
-| CAWG publish | `docs/quickstart/4_cawg_publish.md` |
-| Ingredients & redaction | `docs/quickstart/5_ingredients.md` |
-| Watermarking | `docs/quickstart/6_watermarking.md` |
-| Organizations, people and roles | `docs/quickstart/7_organizations.md` |
-| Platform API reference | `docs/api/api_trufo.md` |
-| C2PA API reference | `docs/api/api_c2pa.md` |
-| Media format support | `docs/api/media_format_support.md` |
-| Certificate API reference | `docs/api/api_certs.md` |
-| CLI reference | `docs/cli.md` |
-| Changelog | `CHANGELOG.md` |
-| Contribution policy | `CONTRIBUTING.md` |
+| --- | --- |
+| Setup and credentials | `docs/topics/setup.md` (`setup.py`) |
+| Cloud signing | `docs/topics/signing-cloud.md` (`signing_cloud.py`) |
+| Local signing (Python SDK) | `docs/topics/signing-local-python.md` |
+| Local signing (Docker) | `docs/topics/signing-local-docker.md` |
+| Storage options and privacy | `docs/topics/storage-options.md` |
+| C2PA manifests, actions, and assertions | `docs/topics/c2pa-manifests.md` |
+| AI labeling | `docs/topics/ai-labeling.md` (`ai_labeling.py`) |
+| CAWG identity and metadata | `docs/topics/cawg-identity.md` (`cawg_identity.py`) |
+| Ingredients and redaction | `docs/topics/ingredients-and-redaction.md` (`ingredients.py`) |
+| Watermarking and recovery | `docs/topics/watermarking.md` (`watermarking.py`) |
+| Certificates | `docs/topics/certificates.md` (`certificates.py`) |
+| Timestamping and OCSP | `docs/topics/timestamping.md` |
+| Verification | `docs/topics/verification.md` |
+| Error handling, warnings, and retries | `docs/topics/error-handling.md` |
+
+### Reference (normative specifications)
+
+| Spec | File |
+| --- | --- |
+| Platform API (auth, scopes, regions, errors) | `docs/reference/platform-api.md` |
+| Account, organization, and billing API | `docs/reference/account-and-org-api.md` |
+| Signing API | `docs/reference/signing-api.md` |
+| Actions and assertions | `docs/reference/actions-and-assertions.md` |
+| Watermarking and content API | `docs/reference/watermarking-api.md` |
+| Certificates, TSA, and OCSP API | `docs/reference/certificates-api.md` |
+| Media format support | `docs/reference/media-formats.md` |
+| CLI reference | `docs/reference/cli.md` |
+| Deprecations | `docs/reference/deprecations.md` |
+| Changelog & contribution policy | `CHANGELOG.md`, `CONTRIBUTING.md` |
 
 ## Signing modes
 
-Two modes exist; see `docs/api/api_c2pa.md` for the full comparison.
-
 | Mode | Function | Requires local engine extra | Media sent to server |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Cloud | `sign_c2pa_cloud`, `sign_c2pa_cloud_test` | No | Yes |
-| Local, Python SDK | `sign_c2pa_local`, `sign_c2pa_local_test` | Yes (`trufo[local-sign-only]`; `trufo[local-full]` for watermarking) | No |
-| Local, Docker image | `POST /c2pa/sign` on `trufo-local` | No (the container downloads the engine; `2.4-full` for watermarking) | No |
+| Local, Python SDK | `sign_c2pa_local`, `sign_c2pa_local_test` | Yes (`trufo[local-sign-only]`; `trufo[local-full]` for watermarking, Python 3.12+) | No |
+| Local, Docker image | `POST /c2pa/sign` on `trufo-local` | No (container downloads the engine; `2.4-full` for watermarking) | No |

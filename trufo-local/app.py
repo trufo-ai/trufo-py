@@ -56,6 +56,7 @@ class C2PASignRequest(BaseModel):
     branded_gp_id: str | None = None
     signed_input_policy: SignedInputPolicy | None = None
     signed_ingredient_policy: SignedIngredientPolicy | None = None
+    remote_manifest_settings: dict[str, Any] | None = None
     skip_manifest_storage: bool = False
 
 
@@ -101,27 +102,19 @@ async def sign(body: C2PASignRequest, request: Request) -> dict | Response:
     if not api_key:
         raise HTTPException(status_code=401, detail="MissingAuthentication")
     state = request.app.state
-    validation_warnings = []
     watermark_options = {}
     if body.watermark_settings is not None:
-        normalize_settings = getattr(cg_request, "normalize_watermark_settings", None)
-        if normalize_settings is None:
-            raise HTTPException(
-                status_code=400,
-                detail="Watermark settings require trufo-provenance 2.3 or later.",
-            )
         try:
-            normalize_settings(body.watermark_settings)
+            cg_request.normalize_watermark_settings(body.watermark_settings)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         watermark_options["watermark_settings"] = body.watermark_settings
     if any(is_watermark_entry(entry) for entry in body.actions):
         if state.watermark_engine_version is None:
             raise HTTPException(status_code=400, detail="WatermarkNotAvailable")
-        # only validate_and_strip_watermark's NotImplementedError is a 501; the engine
-        # validates again but does not return these warnings
+        # map unsupported watermark options to 501; the engine returns validation warnings
         try:
-            _, _, validation_warnings = validate_and_strip_watermark(body.actions)
+            validate_and_strip_watermark(body.actions)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except NotImplementedError as exc:
@@ -151,7 +144,12 @@ async def sign(body: C2PASignRequest, request: Request) -> dict | Response:
                 branded_gp_id=body.branded_gp_id,
                 signed_input_policy=body.signed_input_policy,
                 signed_ingredient_policy=body.signed_ingredient_policy,
-                # only when set, so an engine without this parameter still signs
+                # each only when set, so an engine without the parameter still signs
+                **(
+                    {"remote_manifest_settings": body.remote_manifest_settings}
+                    if body.remote_manifest_settings is not None
+                    else {}
+                ),
                 **({"skip_manifest_storage": True} if body.skip_manifest_storage else {}),
             )
         except RemoteSignError as exc:
@@ -171,7 +169,7 @@ async def sign(body: C2PASignRequest, request: Request) -> dict | Response:
             if not await asyncio.to_thread(os.path.isfile, media_input_path):
                 raise HTTPException(status_code=404, detail="MediaInputPathNotFound") from exc
             raise
-    return {"media_output_path": written_path, "warnings": validation_warnings + warnings}
+    return {"media_output_path": written_path, "warnings": warnings}
 
 
 def _watermark_engine_version() -> str | None:

@@ -1,22 +1,25 @@
 # Trufo
 
-Open-source library to simplify interactions with the Trufo Provenance Service (TPS).
+Open-source Python SDK and developer documentation for the Trufo Provenance Platform — C2PA Content Credentials, Pawprint invisible watermarking, and C2PA Certificate Authority services (certificates, RFC 3161 timestamping, and OCSP).
 
-The Trufo Provenance Platform is under active development, with new provenance features and product workflows being added regularly. If you are building against the platform and have questions about the right integration path, please contact [support@trufo.ai](mailto:support@trufo.ai). We are happy to help.
+Need help choosing an architecture or onboarding? Email [support@trufo.ai](mailto:support@trufo.ai).
 
-## Install
+---
+
+## 5-Minute Quickstart (Test Host)
+
+Sign your first C2PA asset on `https://test.api.trufo.ai` — no paid plan or Organization Validation (OV) required. *(Tip: if you plan to go to production, start [Organization Validation](https://app.trufo.ai/settings/org/ov) early since review typically takes 2–5 business days.)*
+
+1. Create an account at [app.trufo.ai/register](https://app.trufo.ai/register), set up your organization, and enable MFA at [app.trufo.ai/settings/user](https://app.trufo.ai/settings/user).
+2. Create a `c2pa-sign-test` key at [Organization Settings → API Access](https://app.trufo.ai/settings/org#api-access).
+3. Install the SDK and store the key:
 
 ```bash
 pip install trufo
+trufo set-api-key c2pa-sign-test <your-c2pa-sign-test-key>
 ```
 
-## Sign a File
-
-With a `c2pa-sign-test` API key from [app.trufo.ai](https://app.trufo.ai) (see the [Auth Quickstart](docs/quickstart/0_setup.md)), stored first:
-
-```bash
-trufo set-api-key c2pa-sign-test <your-api-key>
-```
+4. Sign a file on the test host:
 
 ```python
 from pathlib import Path
@@ -25,59 +28,79 @@ from trufo import sign_c2pa_cloud_test
 from trufo.util.credentials import TrufoAPIKey, load_api_key
 
 api_key = load_api_key(TrufoAPIKey.C2PA_SIGN_TEST)
-
-signed_bytes = sign_c2pa_cloud_test(api_key, Path("input.jpg").read_bytes())
+signed_bytes = sign_c2pa_cloud_test(
+    api_key,
+    Path("input.jpg").read_bytes(),
+    manifest_title="signed.jpg",
+    actions=[["publish", {}]],
+)
 Path("signed.jpg").write_bytes(signed_bytes)
 ```
 
-That is a complete C2PA signature — Trufo assembles and signs the manifest, so you need no certificate of your own. Swap in `sign_c2pa_cloud()` with a `c2pa-sign-prod` key for production-trusted output. See the [Signing Quickstart](docs/quickstart/2_c2pa_signing.md).
+Verify the output with `c2patool signed.jpg` — you should see a `c2pa.published` action and an `ai.trufo.identity` assertion (test-host outputs carry Trufo's test certificate; see [Verification](docs/topics/verification.md#2-verifying-test-host-assets-in-ci) to trust it in CI).
 
-## What You Can Do
+**Next:** Choose your production architecture in [1. Choose Your Path to C2PA Implementation](docs/guides/1-choose-your-path.md).
 
-- **Sign C2PA manifests** — in [Cloud mode](docs/quickstart/2_c2pa_signing.md), or in [Local mode](#c2pa-signing-local) so media never leaves your machine
-- **Label AI-generated content** by naming the [registered AI system](docs/quickstart/3_ai_labeling.md) that generates or modifies it
-- **Stamp organization identity and metadata** via [CAWG](docs/quickstart/4_cawg_publish.md)
-- **Embed and recover watermarks** that [survive manifest stripping](docs/quickstart/6_watermarking.md), with Trufo signing or your own
-- **Manage your content records** — look up, list, and switch off the marks you keep resolvable ([content records](docs/api/api_c2pa.md#content-records))
-- **Declare source assets, or redact** from provenance history ([ingredients](docs/quickstart/5_ingredients.md))
-- **Enrol your own C2PA certificates** for a generator product ([CSRs](docs/quickstart/1_certs.md))
+---
 
-## C2PA Signing, Local
+## Agentic Connection
 
-In Local mode, your media stays on your machine: Trufo's engine builds the manifest locally, and Trufo receives the signing instructions and signs the claim. Two ways to run it:
+Point your coding agent at `https://github.com/trufo-ai/trufo-py` — it will read [AGENTS.md](AGENTS.md) for the documentation map, credential rules, and human-only boundaries.
 
-- **Python SDK:** `sign_c2pa_local()` with the `trufo[local-sign-only]` or `trufo[local-full]` extra; `local-full` adds local watermark embedding. See [Local mode with the Python SDK](docs/local/python.md).
-- **Docker image:** `ghcr.io/trufo-ai/trufo-local`, an HTTP service on your machine that signs files by path, for callers in any language; the full image (`2.4-full`) adds watermark embedding. See [Local mode with the Docker image](docs/local/docker.md).
+Before an agent can call Trufo on your behalf:
 
-## Workflow Examples (Quickstart)
+1. Create an account, enable MFA, and complete any required legal agreements or validation steps in [app.trufo.ai](https://app.trufo.ai).
+2. Create scoped API keys at [Organization Settings → API Access](https://app.trufo.ai/settings/org#api-access):
+   - Use `-test` keys (`c2pa-sign-test`, `watermark-test`, `content-recover-test`) for development.
+   - Add a `trufo-api` key if the agent needs an MFA-verified CLI session via `trufo login --device` (use a least-privilege `member` account when the agent only needs read access).
+   - Add an `sdk-download` key for Local mode (requires an eligible plan or test SDK access from [support@trufo.ai](mailto:support@trufo.ai), plus accepting the *Trufo Library License* at [Organization Settings → Agreements](https://app.trufo.ai/settings/org#agreements)).
 
-There are a number of documents to get you started quickly with specific use cases:
+For all API key scopes, regions, and environment variables, see [Setup and Credentials](docs/topics/setup.md).
 
+---
 
-| # | Use case                        | Quickstart                                                           |
-| - | ------------------------------- | -------------------------------------------------------------------- |
-| 0 | Setup — install and credentials | [0_setup.md](docs/quickstart/0_setup.md)                             |
-| 1 | Certificates (your own signer)  | [1_certs.md](docs/quickstart/1_certs.md)                             |
-| 2 | C2PA signing                    | [2_c2pa_signing.md](docs/quickstart/2_c2pa_signing.md)               |
-| 3 | AI labeling                     | [3_ai_labeling.md](docs/quickstart/3_ai_labeling.md)                 |
-| 4 | Organization stamping (CAWG)    | [4_cawg_publish.md](docs/quickstart/4_cawg_publish.md)               |
-| 5 | Ingredients & redaction         | [5_ingredients.md](docs/quickstart/5_ingredients.md)                 |
-| 6 | Watermarking & recovery         | [6_watermarking.md](docs/quickstart/6_watermarking.md)               |
-| 7 | Organizations, people & roles   | [7_organizations.md](docs/quickstart/7_organizations.md)             |
+## Documentation Map
 
-Most integrations need only 0 and 2; quickstart 1 is for teams that operate their own C2PA generator product and sign with their own certificates.
+### Guides (end-to-end setup)
 
+| If you are... | Guide |
+| --- | --- |
+| Choosing between Managed Signing (Starter / Branded) and an in-house Generator Product (GP). | [1. Choose Your Path to C2PA Implementation](docs/guides/1-choose-your-path.md) |
+| Setting up your account, org, OV, billing, API keys, and MFA login. | [2. Trufo Account Setup](docs/guides/2-trufo-account-setup.md) |
+| Setting up Managed Signing (Starter or Branded, Cloud or Local, test to prod). | [3. Managed Signing Setup](docs/guides/3-managed-signing-setup.md) |
+| Labeling AI-generated or AI-modified media for compliance. | [4. AI Labeling and Compliance](docs/guides/4-ai-labeling-compliance.md) |
+| Enrolling C2PA Claim Signing certificates for an in-house Generator Product. | [5. C2PA Certificates](docs/guides/5-c2pa-certificates.md) |
+| Adding RFC 3161 timestamps and OCSP stapling to an in-house signer. | [6. Timestamps and OCSP](docs/guides/6-timestamps-and-ocsp.md) |
+| Attaching verified CAWG identities (Managed Signing or in-house signer). | [7. CAWG Identity](docs/guides/7-cawg-identity.md) |
+| Embedding and recovering invisible watermarks (Managed Signing or standalone). | [8. Watermarking with Pawprint](docs/guides/8-watermarking-with-pawprint.md) |
 
-## Reference Documentation
+### Topics (by technical capability)
 
-The full reference documentation is spread across the following files:
+| Topic | Covers |
+| --- | --- |
+| [Setup and Credentials](docs/topics/setup.md) | Installing `trufo`, hosts, API key scopes, regions |
+| [Cloud Signing](docs/topics/signing-cloud.md) | Direct signing, S3 async tasks, signed inputs, warnings |
+| [Local Signing (Python SDK)](docs/topics/signing-local-python.md) | Keeping media on your machine with `trufo[local-sign-only]` / `trufo[local-full]` |
+| [Local Signing (Docker)](docs/topics/signing-local-docker.md) | Self-hosted HTTP sidecar (`ghcr.io/trufo-ai/trufo-local`) for any language |
+| [Storage Options and Privacy](docs/topics/storage-options.md) | `skip_manifest_storage`, thumbnails, EU residency, soft-binding storage, remote manifests |
+| [C2PA Manifests, Actions, and Assertions](docs/topics/c2pa-manifests.md) | Manifest settings, created vs. gathered, actions, digital source types, software agents, C2PA/CAWG & custom assertions |
+| [AI Labeling](docs/topics/ai-labeling.md) | Registering AI systems, `ai_system` assertions, `signed_input_policy` |
+| [CAWG Identity and Metadata](docs/topics/cawg-identity.md) | `cawg_identity`, `cawg_metadata`, `cawg_training` |
+| [Ingredients and Redaction](docs/topics/ingredients-and-redaction.md) | Declaring source assets, action histories, redacting assertions |
+| [Watermarking and Recovery](docs/topics/watermarking.md) | Integrated watermarking, standalone `/bind/*`, recovery, content records |
+| [Certificates](docs/topics/certificates.md) | Dummy certs, test flow, production EST enrollment (`c2pa-l1` / `c2pa-l2`), KMS, rotation, revocation |
+| [Timestamping and OCSP](docs/topics/timestamping.md) | RFC 3161 timestamping (`tsa.trufo.ai`), OCSP stapling (`ocsp.trufo.ai`), `c2pa-rs` & OpenSSL wiring |
+| [Verification](docs/topics/verification.md) | Verifying signed assets and recovered manifests in local & CI pipelines |
+| [Error Handling, Warnings, and Retries](docs/topics/error-handling.md) | Exceptions, `TrufoServerWarning`, retry/idempotency rules, async task recovery |
 
-| Document                                       | Covers                                                                    |
-| ---------------------------------------------- | ------------------------------------------------------------------------- |
-| [docs/api/api_trufo.md](docs/api/api_trufo.md) | Accounts, organizations, MFA, API keys and scopes, Organization Validation, errors, regions |
-| [docs/api/api_c2pa.md](docs/api/api_c2pa.md)   | C2PA signing in Cloud and Local modes, actions and assertions, standalone binding, watermark recovery, content records, assertion records |
-| [docs/local/python.md](docs/local/python.md)   | C2PA Signing in Local mode with the Python SDK: extras, private package index, system packages |
-| [docs/local/docker.md](docs/local/docker.md)   | C2PA Signing in Local mode with the Docker image: setup, settings, folders, errors, operations |
-| [docs/api/media_format_support.md](docs/api/media_format_support.md) | C2PA and watermark format support, codecs, image and track restrictions |
-| [docs/api/api_certs.md](docs/api/api_certs.md) | Certificate enrollment (EST), OCSP, timestamping, and the Registration Authority |
-| [docs/cli.md](docs/cli.md)                     | CLI credential management                                                 |
+### Reference (normative specifications)
+
+- [Platform API](docs/reference/platform-api.md)
+- [Account, Organization, and Billing API](docs/reference/account-and-org-api.md)
+- [Signing API](docs/reference/signing-api.md)
+- [Actions and Assertions](docs/reference/actions-and-assertions.md)
+- [Watermarking and Content API](docs/reference/watermarking-api.md)
+- [Certificates, TSA, and OCSP API](docs/reference/certificates-api.md)
+- [Media Format Support](docs/reference/media-formats.md)
+- [CLI Reference](docs/reference/cli.md)
+- [Deprecations](docs/reference/deprecations.md)

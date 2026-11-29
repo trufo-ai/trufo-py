@@ -24,6 +24,7 @@ will silently pick the wrong title.
 """
 
 import base64
+import inspect
 import warnings
 from dataclasses import dataclass
 from typing import Any
@@ -46,7 +47,12 @@ from trufo.api.tps.tasks import (
 )
 from trufo.c2pa.actions import TrufoAction
 from trufo.c2pa.assertions import UserAssertion
-from trufo.c2pa.manifest import ManifestSettings, SignedIngredientPolicy, SignedInputPolicy
+from trufo.c2pa.manifest import (
+    ManifestSettings,
+    RemoteManifestSettings,
+    SignedIngredientPolicy,
+    SignedInputPolicy,
+)
 from trufo.c2pa.redactions import RedactableAssertion, RedactionReason
 from trufo.c2pa.watermark import (
     WatermarkEffort,
@@ -810,6 +816,100 @@ def _warn_deprecated_tsa_args(tsa_api_key: str | None, trufo_tsa_url: str | None
             )
 
 
+def _sign_c2pa_local(
+    api_key: str,
+    media_bytes: bytes,
+    *,
+    test: bool,
+    actions: list | None = None,
+    assertions: list | None = None,
+    trufo_api_url: str,
+    manifest_title: str | None = None,
+    ingredient_title: str | None = None,
+    manifest_settings: ManifestSettings | None = None,
+    watermark_settings: WatermarkSettings | None = None,
+    branded_gp_id: str | None = None,
+    signed_input_policy: SignedInputPolicy | str | None = None,
+    signed_ingredient_policy: SignedIngredientPolicy | str | None = None,
+    remote_manifest_settings: RemoteManifestSettings | None = None,
+    skip_manifest_storage: bool = False,
+) -> bytes:
+    _validate_actions(actions)
+    _validate_assertions(assertions)
+    _validate_manifest_setting_aliases(manifest_settings, manifest_title, ingredient_title)
+    validated_input_policy = (
+        SignedInputPolicy.validate(signed_input_policy).value
+        if signed_input_policy is not None
+        else None
+    )
+    validated_ingredient_policy = (
+        SignedIngredientPolicy.validate(signed_ingredient_policy).value
+        if signed_ingredient_policy is not None
+        else None
+    )
+
+    watermark_options = (
+        {"watermark_settings": _watermark_settings_payload(watermark_settings)}
+        if watermark_settings is not None
+        else {}
+    )
+    remote_orchestrator = require_provenance_module("tfprov.c2pa_generator.remote_orchestrator")
+    orchestrator_params = inspect.signature(remote_orchestrator.generate_claim_remote).parameters
+    accepts_any_keyword = any(
+        p.kind is inspect.Parameter.VAR_KEYWORD for p in orchestrator_params.values()
+    )
+    supports_stacklevel = "warning_stacklevel" in orchestrator_params or accepts_any_keyword
+    if remote_manifest_settings is not None:
+        if not isinstance(remote_manifest_settings, RemoteManifestSettings):
+            raise TypeError("remote_manifest_settings must be RemoteManifestSettings or None.")
+        if "remote_manifest_settings" not in orchestrator_params and not accepts_any_keyword:
+            raise ValueError(
+                "UnsupportedSDKVersion: remote_manifest_settings requires trufo-provenance "
+                "2.4.1 or later. Please upgrade."
+            )
+
+    signed, _ = remote_orchestrator.generate_claim_remote(
+        api_key,
+        media_bytes,
+        actions=actions or [],
+        assertions=assertions or [],
+        trufo_api_url=trufo_api_url,
+        test=test,
+        manifest_title=manifest_title,
+        ingredient_title=ingredient_title,
+        branded_gp_id=branded_gp_id,
+        **watermark_options,
+        **(
+            {"manifest_settings": _manifest_settings_payload(manifest_settings)}
+            if manifest_settings is not None
+            else {}
+        ),
+        **(
+            {"signed_input_policy": validated_input_policy}
+            if validated_input_policy is not None
+            else {}
+        ),
+        **(
+            {"signed_ingredient_policy": validated_ingredient_policy}
+            if validated_ingredient_policy is not None
+            else {}
+        ),
+        **(
+            {
+                "remote_manifest_settings": {
+                    "fetch": remote_manifest_settings.fetch,
+                    "allowed_hosts": list(remote_manifest_settings.allowed_hosts),
+                }
+            }
+            if remote_manifest_settings is not None
+            else {}
+        ),
+        **({"skip_manifest_storage": True} if skip_manifest_storage else {}),
+        **({"warning_stacklevel": 4} if supports_stacklevel else {}),
+    )
+    return signed
+
+
 def sign_c2pa_local_test(
     api_key: str,
     media_bytes: bytes,
@@ -826,6 +926,7 @@ def sign_c2pa_local_test(
     branded_gp_id: str | None = None,
     signed_input_policy: SignedInputPolicy | str | None = None,
     signed_ingredient_policy: SignedIngredientPolicy | str | None = None,
+    remote_manifest_settings: RemoteManifestSettings | None = None,
     skip_manifest_storage: bool = False,
 ) -> bytes:
     """Sign media in Local mode, through the Trufo test remote-signing endpoint.
@@ -858,6 +959,10 @@ def sign_c2pa_local_test(
         signed_input_policy: What to do when the input is already C2PA-signed; omit for ``auto``.
         signed_ingredient_policy: What to do when an ingredient's media is already
             C2PA-signed; omit for ``auto``.
+        remote_manifest_settings: Whether, and from which hosts, to fetch a C2PA
+            manifest that the input or an ingredient's media references by URL;
+            omit to fetch from ``DEFAULT_REMOTE_MANIFEST_HOSTS``. Applied on this
+            machine and not sent to Trufo.
         skip_manifest_storage: Ask Trufo not to keep a copy of the signed manifest;
             refused with a per-embed watermark. Please note that if this option is
             elected, Trufo's ability to assist with signing-related issues, issue
@@ -868,54 +973,23 @@ def sign_c2pa_local_test(
         Signed media bytes.
     """
     _warn_deprecated_tsa_args(tsa_api_key, trufo_tsa_url)
-    _validate_actions(actions)
-    _validate_assertions(assertions)
-    _validate_manifest_setting_aliases(manifest_settings, manifest_title, ingredient_title)
-    if signed_input_policy is not None:
-        SignedInputPolicy.validate(signed_input_policy)
-    if signed_ingredient_policy is not None:
-        SignedIngredientPolicy.validate(signed_ingredient_policy)
-
-    watermark_options = (
-        {"watermark_settings": _watermark_settings_payload(watermark_settings)}
-        if watermark_settings is not None
-        else {}
-    )
-    remote_orchestrator = require_provenance_module("tfprov.c2pa_generator.remote_orchestrator")
-
-    signed, _ = remote_orchestrator.generate_claim_remote(
+    return _sign_c2pa_local(
         api_key,
         media_bytes,
-        actions=actions or [],
-        assertions=assertions or [],
-        trufo_api_url=trufo_api_url,
         test=True,
+        actions=actions,
+        assertions=assertions,
+        trufo_api_url=trufo_api_url,
         manifest_title=manifest_title,
         ingredient_title=ingredient_title,
+        manifest_settings=manifest_settings,
+        watermark_settings=watermark_settings,
         branded_gp_id=branded_gp_id,
-        **watermark_options,
-        **(
-            {"manifest_settings": _manifest_settings_payload(manifest_settings)}
-            if manifest_settings is not None
-            else {}
-        ),
-        **(
-            {"signed_input_policy": SignedInputPolicy.validate(signed_input_policy).value}
-            if signed_input_policy is not None
-            else {}
-        ),
-        **(
-            {
-                "signed_ingredient_policy": SignedIngredientPolicy.validate(
-                    signed_ingredient_policy
-                ).value
-            }
-            if signed_ingredient_policy is not None
-            else {}
-        ),
-        **({"skip_manifest_storage": True} if skip_manifest_storage else {}),
+        signed_input_policy=signed_input_policy,
+        signed_ingredient_policy=signed_ingredient_policy,
+        remote_manifest_settings=remote_manifest_settings,
+        skip_manifest_storage=skip_manifest_storage,
     )
-    return signed
 
 
 def sign_c2pa_local(
@@ -934,6 +1008,7 @@ def sign_c2pa_local(
     branded_gp_id: str | None = None,
     signed_input_policy: SignedInputPolicy | str | None = None,
     signed_ingredient_policy: SignedIngredientPolicy | str | None = None,
+    remote_manifest_settings: RemoteManifestSettings | None = None,
     skip_manifest_storage: bool = False,
 ) -> bytes:
     """Sign media in Local mode, through the Trufo production remote-signing endpoint.
@@ -966,6 +1041,10 @@ def sign_c2pa_local(
         signed_input_policy: What to do when the input is already C2PA-signed; omit for ``auto``.
         signed_ingredient_policy: What to do when an ingredient's media is already
             C2PA-signed; omit for ``auto``.
+        remote_manifest_settings: Whether, and from which hosts, to fetch a C2PA
+            manifest that the input or an ingredient's media references by URL;
+            omit to fetch from ``DEFAULT_REMOTE_MANIFEST_HOSTS``. Applied on this
+            machine and not sent to Trufo.
         skip_manifest_storage: Ask Trufo not to keep a copy of the signed manifest;
             refused with a per-embed watermark. Please note that if this option is
             elected, Trufo's ability to assist with signing-related issues, issue
@@ -976,54 +1055,23 @@ def sign_c2pa_local(
         Signed media bytes.
     """
     _warn_deprecated_tsa_args(tsa_api_key, trufo_tsa_url)
-    _validate_actions(actions)
-    _validate_assertions(assertions)
-    _validate_manifest_setting_aliases(manifest_settings, manifest_title, ingredient_title)
-    if signed_input_policy is not None:
-        SignedInputPolicy.validate(signed_input_policy)
-    if signed_ingredient_policy is not None:
-        SignedIngredientPolicy.validate(signed_ingredient_policy)
-
-    watermark_options = (
-        {"watermark_settings": _watermark_settings_payload(watermark_settings)}
-        if watermark_settings is not None
-        else {}
-    )
-    remote_orchestrator = require_provenance_module("tfprov.c2pa_generator.remote_orchestrator")
-
-    signed, _ = remote_orchestrator.generate_claim_remote(
+    return _sign_c2pa_local(
         api_key,
         media_bytes,
-        actions=actions or [],
-        assertions=assertions or [],
-        trufo_api_url=trufo_api_url,
         test=False,
+        actions=actions,
+        assertions=assertions,
+        trufo_api_url=trufo_api_url,
         manifest_title=manifest_title,
         ingredient_title=ingredient_title,
+        manifest_settings=manifest_settings,
+        watermark_settings=watermark_settings,
         branded_gp_id=branded_gp_id,
-        **watermark_options,
-        **(
-            {"manifest_settings": _manifest_settings_payload(manifest_settings)}
-            if manifest_settings is not None
-            else {}
-        ),
-        **(
-            {"signed_input_policy": SignedInputPolicy.validate(signed_input_policy).value}
-            if signed_input_policy is not None
-            else {}
-        ),
-        **(
-            {
-                "signed_ingredient_policy": SignedIngredientPolicy.validate(
-                    signed_ingredient_policy
-                ).value
-            }
-            if signed_ingredient_policy is not None
-            else {}
-        ),
-        **({"skip_manifest_storage": True} if skip_manifest_storage else {}),
+        signed_input_policy=signed_input_policy,
+        signed_ingredient_policy=signed_ingredient_policy,
+        remote_manifest_settings=remote_manifest_settings,
+        skip_manifest_storage=skip_manifest_storage,
     )
-    return signed
 
 
 __getattr__ = deprecated_aliases(

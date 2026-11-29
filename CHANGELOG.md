@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.1] — 2026-11-29
+
+### Added
+
+- C2PA signing keeps a manifest that the input, or an ingredient's media, only references
+  by URL: Trufo fetches it from an allowed host, `cai-manifests.adobe.com` by default,
+  validates it against the file and embeds it in the signed file, which no longer carries
+  the reference. `RemoteManifestSettings` (`trufo.c2pa`) turns fetching off or replaces
+  the hosts in Local mode. See
+  [Remote manifests](docs/reference/actions-and-assertions.md#remote-manifests).
+- In Local mode, this needs trufo-provenance 2.4.1 or later.
+
+### Changed
+
+- A file whose manifest is only referenced by URL is no longer refused under
+  `signed_input_policy` or `signed_ingredient_policy` `auto`. When the manifest is not
+  fetched, the file is signed with the manifest recorded as inaccessible; `keep` refuses
+  it with `RemoteManifestUnavailable`.
+- `load_session` persists refreshed tokens atomically via private temporary files, and
+  loopback login reports the actual callback outcome.
+- Restructured documentation into end-to-end guides (`docs/guides/`), topic guides
+  (`docs/topics/`), and API references (`docs/reference/`).
+
+### Fixed
+
+- Hardened credential file permissions, refresh persistence, loopback state verification,
+  and Local warning emission (`TrufoServerWarning`), and removed duplicate watermark
+  validation warnings in `trufo-local`.
+
 ## [2.4.0] — 2026-11-23
 
 ### Added
@@ -864,7 +893,8 @@ Minor-version bump marks the general availability of the production C2PA signing
 - `trufo.intf`: credential storage and loading (env vars + file), CLI entry point.
 - PyPI trusted publishing via GitHub Actions (OIDC, no API tokens required).
 
-[Unreleased]: https://github.com/trufo-ai/trufo-py/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/trufo-ai/trufo-py/compare/v2.4.1...HEAD
+[2.4.1]: https://github.com/trufo-ai/trufo-py/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/trufo-ai/trufo-py/compare/v2.3.2...v2.4.0
 [2.3.2]: https://github.com/trufo-ai/trufo-py/compare/v2.3.1...v2.3.2
 [2.3.1]: https://github.com/trufo-ai/trufo-py/compare/v2.3.0...v2.3.1
