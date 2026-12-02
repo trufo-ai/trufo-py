@@ -87,10 +87,10 @@ settings = ManifestSettings(
 
 Invisible watermarking interacts directly with manifest storage:
 
-- **`per_embed` watermarking (bound):** Requires `skip_manifest_storage=False` (`400 ManifestStorageRequired` otherwise). Trufo stores the signed manifest bound to a unique watermark ID (`wid`) and content ID (`cid`) so `POST /content/recover` can return the full manifest even if downstream platforms strip C2PA metadata.
-- **`per_ai_system` watermarking (unbound):** Embeds a shared AI-system watermark ID without storing a per-asset soft-binding record, so it can be combined with `skip_manifest_storage=True`.
+- **`per_embed` watermarking (bound):** Requires `skip_manifest_storage=False` (`400 ManifestStorageRequired` otherwise). Trufo stores the signed manifest bound to a unique watermark ID (`wid`) and content ID (`cid`) so `POST /content/recover` can return the full manifest even if downstream platforms strip C2PA metadata. While active, `per_embed` bindings and their stored manifests (including any embedded thumbnails) are also publicly resolvable without authentication by `wid` or manifest ID through the C2PA Soft Binding Resolution API (`https://c2pa.trufo.ai/v1`).
+- **`per_ai_system` watermarking (unbound):** Embeds a shared AI-system watermark ID without storing a per-asset soft-binding record, so it can be combined with `skip_manifest_storage=True` and is not served by `https://c2pa.trufo.ai/v1`.
 
-Stored content records can be inspected or withdrawn via `/content/get`, `/content/list`, and `/content/status` (see [Watermarking and Recovery](watermarking.md#managing-content-records)).
+Stored content records can be inspected or deactivated via `/content/get`, `/content/list`, and `/content/status` (see [Watermarking and Recovery](watermarking.md#managing-content-records)). Setting a `per_embed` record to `"inactive"` immediately stops resolution on both `/content/recover` (for other organizations) and `https://c2pa.trufo.ai/v1`.
 
 ---
 

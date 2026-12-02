@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.2] — 2026-12-01
+
+### Added
+
+- A `gproduct-admin` API key can list generator products, read product details, and check PV, BPV, and OV status (`/gproduct/list`,
+  `/gproduct/info`, `/gproduct/pv/status`, `/gproduct/bpv/status`, `/org/ov/status`), so a server can
+  monitor validation expiry without a login session. On `/org/ov/status` a key receives only `oid`, `status`,
+  `ov_active`, and `validated_expires_at`.
+- C2PA validators can use a watermark ID to resolve an active, committed `per_embed` binding,
+  without authentication, through the C2PA Soft Binding Resolution API at
+  `https://c2pa.trufo.ai/v1`. It serves manifest stores that Trufo hosts and returns the endpoint
+  for those hosted elsewhere. See
+  [C2PA Soft Binding Resolution API](docs/reference/watermarking-api.md#c2pa-soft-binding-resolution-api).
+- `c2pa_metadata` accepts the `Iptc4xmpCore` prefix and 18 more C2PA 2.4 Appendix B fields:
+  `Iptc4xmpCore:Scene`, `dc:created`, `dc:modified`, `dc:title` and, under `exifEX`,
+  `Acceleration`, `CameraElevationAngle`, `CameraFirmware`, `CompositeImage`, `Humidity`,
+  `ImageEditingSoftware`, `ImageUniqueID`, `MetadataEditingSoftware`, `Pressure`,
+  `RAWDevelopingSoftware`, `SourceExposureTimesOfCompositeImage`,
+  `SourceImageNumberOfCompositeImage`, `Temperature`, and `WaterDepth`. See
+  [`c2pa_metadata`](docs/reference/actions-and-assertions.md#c2pa_metadata).
+- In Local mode, these fields need trufo-provenance 2.4.2 or later.
+
+### Changed
+
+- When `crop` or `trim` changes the media, its `c2pa.cropped` or `c2pa.trimmed` action records
+  `digitalSourceType` `http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia`; previously
+  it declared no source type. The actions recorded by `resize`, `transcode`, and `repackage` still
+  omit it. In Local mode, this needs trufo-provenance 2.4.2 or later.
+
+### Fixed
+
+- The certificates and organization API references now show which endpoints accept a `gproduct-admin`
+  key; the instance and credential endpoints already did.
+- A signed PDF attaches its manifest in the form ISO 32000-2 defines (`/Type /Filespec`, and an
+  embedded file stream with `/Type /EmbeddedFile`, `/Subtype` and `/Params`); strict PDF checkers
+  rejected the earlier form. In Local mode, this needs trufo-provenance 2.4.2 or later.
+
 ## [2.4.1] — 2026-11-29
 
 ### Added
@@ -893,7 +930,8 @@ Minor-version bump marks the general availability of the production C2PA signing
 - `trufo.intf`: credential storage and loading (env vars + file), CLI entry point.
 - PyPI trusted publishing via GitHub Actions (OIDC, no API tokens required).
 
-[Unreleased]: https://github.com/trufo-ai/trufo-py/compare/v2.4.1...HEAD
+[Unreleased]: https://github.com/trufo-ai/trufo-py/compare/v2.4.2...HEAD
+[2.4.2]: https://github.com/trufo-ai/trufo-py/compare/v2.4.1...v2.4.2
 [2.4.1]: https://github.com/trufo-ai/trufo-py/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/trufo-ai/trufo-py/compare/v2.3.2...v2.4.0
 [2.3.2]: https://github.com/trufo-ai/trufo-py/compare/v2.3.1...v2.3.2

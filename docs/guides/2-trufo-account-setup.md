@@ -80,7 +80,7 @@ Subscriptions, usage, and credit balance can be read with `POST /billing/subscri
 Trufo uses two credential models:
 
 - **Data plane (`X-API-Key`):** signing, watermarking, recovery, and RFC 3161 timestamping (`c2pa-sign-*`, `watermark-*`, `content-recover-*`, `tsa`).
-- **Control plane (`Authorization: Bearer` via `trufo login`):** account, organization, billing, validation drafts, and certificate management (Step 6) — except `POST /ra/c2pa/csr-jwt`, which uses an instance-key `client_assertion` JWS.
+- **Control plane (`Authorization: Bearer` via `trufo login`):** account, organization, billing, validation drafts, and certificate management (Step 6) — except `POST /ra/c2pa/csr-jwt`, which uses an instance-key `client_assertion` JWS. A `gproduct-admin` key can stand in for the session on product list and info, instance and credential management, and PV, BPV, and OV status.
 
 An MFA-verified owner or admin creates keys at [Organization Settings → API Access](https://app.trufo.ai/settings/org#api-access) or with `POST /apikey/create` (`scope`, `label`, optional `duration_days` from 1 to 390). The full key, formatted `{scope}:{key}`, is shown once.
 
@@ -91,12 +91,13 @@ An MFA-verified owner or admin creates keys at [Organization Settings → API Ac
 | `watermark-test` / `watermark-prod` | Standalone watermark binding | Production: C2PA Signing or Watermark API plan |
 | `content-recover-test` / `content-recover-prod` | Watermark recovery | Production: C2PA Signing or Watermark API plan |
 | `tsa` | RFC 3161 timestamping | C2PA TSA plan |
+| `gproduct-admin` | Generator product instances and their credentials, and product, PV, BPV, and OV status, for automation without an MFA sign-in | — |
 | `sdk-download` | Installing the Local mode engine (Python extras and Docker image) | C2PA Signing or Watermark API plan, or test SDK access from [support@trufo.ai](mailto:support@trufo.ai); plus the *Trufo Library License* |
 
 [Platform API — API Keys](../reference/platform-api.md#api-keys) lists the exact endpoints each scope grants.
 
 - Keys expire after at most **390 days**. To rotate, create the replacement, deploy it, then revoke the old key. Revocation propagates within one hour.
-- Store keys in environment variables or a secret manager. `load_api_key()` reads `TRUFO_<SCOPE>_API_KEY` variables (`TRUFO_API_KEY` for `trufo-api`) first, then `~/.trufo/credentials/`; `sdk-download` is configured separately for `pip` (`~/.netrc`) or Docker (`TRUFO_SDK_DOWNLOAD_API_KEY`). See [Setup and Credentials](../topics/setup.md#storing-api-keys).
+- Store keys in environment variables or a secret manager. `load_api_key()` reads `TRUFO_<SCOPE>_API_KEY` variables (`TRUFO_API_KEY` for `trufo-api`) first, then `~/.trufo/credentials/`; `sdk-download` is configured separately for `pip` (`~/.netrc`) or Docker (`TRUFO_SDK_DOWNLOAD_API_KEY`). See [Setup and Credentials](../topics/setup.md#storing-api-keys). Send a `gproduct-admin` key directly in the `X-API-Key` header; `load_api_key()` and `trufo set-api-key` do not handle this scope.
 
 ---
 

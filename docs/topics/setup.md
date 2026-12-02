@@ -133,7 +133,7 @@ resp.raise_for_status()
 
 ## Interactive Sessions (Registration Authority Endpoints)
 
-Certificate management endpoints (`/gproduct/instance/*`, `/cert/revoke`, etc.) require an MFA-verified user access token (`Authorization: Bearer <jwt>`) rather than an API key. Obtain and save one using your `trufo-api` key:
+Certificate management endpoints (`/gproduct/instance/*`, `/cert/revoke`, etc.) require an MFA-verified user access token (`Authorization: Bearer <jwt>`) rather than a signing or watermarking API key. The generator product endpoints listed for `gproduct-admin` in [Platform API](../reference/platform-api.md#api-keys) also accept that key. Obtain and save one using your `trufo-api` key:
 
 ```python
 from trufo.api.session import TrufoSession

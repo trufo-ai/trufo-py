@@ -173,6 +173,7 @@ Local mode runs through `trufo-provenance` (via `sign_c2pa_local()` / `sign_c2pa
   - `2.3.2+`: `c2pa.transcoded` / `c2pa.repackaged` in `action_history`
   - `2.4.0+`: `resize`, `crop`, `trim`, `repackage`, `transcode` tuning parameters (`quality`, `crf`, `video_codec`, `audio_codec`, `audio_bitrate`), `all_actions_included: true` conflict check on `parentOf` without `action_history`
   - `2.4.1+`: `remote_manifest_settings` (see [Remote Manifests](actions-and-assertions.md#remote-manifests))
+  - `2.4.2+`: `Iptc4xmpCore` and the new `dc` / `exifEX` fields in `c2pa_metadata`, `algorithmicMedia` source type on the `c2pa.cropped` / `c2pa.trimmed` actions Trufo records for `crop` / `trim`
 
 ---
 
