@@ -26,7 +26,7 @@ RUN --mount=type=secret,id=TRUFO_SDK_DOWNLOAD_API_KEY,required=true \
     PIP_INDEX_URL="https://__token__:$(cat /run/secrets/TRUFO_SDK_DOWNLOAD_API_KEY)@packages.trufo.ai/simple/" \
        pip install --no-cache-dir --no-deps --require-hashes -r requirements.txt \
     && PIP_EXTRA_INDEX_URL="https://__token__:$(cat /run/secrets/TRUFO_SDK_DOWNLOAD_API_KEY)@packages.trufo.ai/simple/" \
-       pip install --no-cache-dir trufo==2.4.1 fastapi uvicorn 'trufo-provenance[c2pa]' \
+       pip install --no-cache-dir trufo==2.4.2 fastapi uvicorn 'trufo-provenance[c2pa]' \
        numpy==2.5.4 opencv-python-headless==5.0.0.93 pillow-heif==1.8.1+trufo.1 jxlpy==0.9.5 \
        imagecodecs==2026.10.10 soundfile==0.14.0 \
     && pip uninstall -y trufo-provenance trufo-avio

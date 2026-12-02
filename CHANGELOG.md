@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The [C2PA Certificates guide](docs/guides/5-c2pa-certificates.md#automation) now shows how to
+  provision signer instances and monitor validation with a `gproduct-admin` key, and which credentials
+  certificate enrollment and revocation require. The key example moved there from the certificates API
+  reference.
+
 ## [2.4.2] — 2026-12-01
 
 ### Added

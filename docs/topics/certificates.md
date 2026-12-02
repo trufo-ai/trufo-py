@@ -98,7 +98,7 @@ The C2PA Certificate plan is purchased per generator product, for one of three i
 
 ### 1. Create an instance and register a KMS-backed credential
 
-Model one instance (`gpi_id`) per independent key holder. The Python SDK makes these calls with a login session only. Automation that should not need an MFA sign-in each time can call the same endpoints directly over HTTP with a `gproduct-admin` API key; see [API key requests](../reference/certificates-api.md#api-key-requests-gproduct-admin). Storing the instance key (and leaf key) in **AWS KMS** or **Google Cloud KMS** keeps private keys non-exportable:
+Model one instance (`gpi_id`) per independent key holder. Storing the instance key (and leaf key) in **AWS KMS** or **Google Cloud KMS** keeps private keys non-exportable:
 
 ```python
 import boto3
@@ -132,6 +132,8 @@ gpic_id = register_credential(
 *(You can also pass PEM bytes from `generate_keypair(SigningAlgorithm.ES256)` for local/HSM workflows.)*
 
 > **Instance credential key types:** `register_credential()` accepts only **EC P-256 (`key_algorithm="ES256"`)** or **Ed25519 (`key_algorithm="EdDSA"`)** public keys; `key_algorithm` must match the key (`400 AlgorithmMismatch`). A P-384 KMS key works as a **leaf** key but cannot be registered as an instance credential.
+
+`create_instance()` and `register_credential()` take a login session. To provision with a `gproduct-admin` API key instead, send the two HTTP requests in [Automation](../guides/5-c2pa-certificates.md#automation).
 
 ### 2. Enroll a leaf certificate (repeat each renewal cycle)
 
