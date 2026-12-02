@@ -123,25 +123,9 @@ Unauthenticated revocation status at `https://ocsp.trufo.ai` (`https://test.ocsp
 
 ## Registration Authority (Trufo API)
 
-All RA endpoints run on `api.trufo.ai` / `eu.api.trufo.ai` (or `test.api.trufo.ai` for Test Flow, where OV, PV, and subscription checks are skipped for `c2pa-l1`).
+All RA endpoints run on `api.trufo.ai` / `eu.api.trufo.ai`. For Test Flow, `test.api.trufo.ai` serves `/gproduct/list`, `/gproduct/info`, the instance and credential endpoints, `/cert/list`, `/cert/revoke`, and `/ra/c2pa/csr-jwt`, with OV, PV, and subscription checks skipped for `c2pa-l1`; it has no PV, BPV, or OV endpoints.
 
 **Test Flow sign-in:** `test.api.trufo.ai` has no sign-in or token-refresh routes. Obtain and refresh the Bearer access token for RA routes called with a session on `test.api.trufo.ai` from `https://api.trufo.ai` (device authorization `/account/device/*` and `/account/refresh`), then send it to `test.api.trufo.ai`. `TrufoSession(base_api_url=TRUFO_API_URL_TEST)` does this automatically.
-
-### API key requests (`gproduct-admin`)
-
-**`gproduct-admin` key on the test host:** `test.api.trufo.ai` accepts the key on `/gproduct/list`, `/gproduct/info`, and the instance and credential endpoints. `/gproduct/pv/status`, `/gproduct/bpv/status`, and `/org/ov/status` are served by the production hosts only.
-
-**`gproduct-admin` key and the Python SDK:** `create_instance()` and `register_credential()` require a login session. For direct requests, send `X-API-Key: gproduct-admin:<key>` to any endpoint whose Auth column lists that key:
-
-```bash
-KEY="gproduct-admin:..."  # the full key as issued; Test Flow products: use test.api.trufo.ai for the first two calls
-H=(-H "X-API-Key: $KEY" -H "Content-Type: application/json")
-curl -sS "${H[@]}" https://api.trufo.ai/gproduct/instance/create -d '{"gp_id": "gp_...", "name": "signer-1"}'  # 201 {"gpi_id": "..."}
-curl -sS "${H[@]}" https://api.trufo.ai/gproduct/instance/credential/register \
-  -d '{"gpi_id": "...", "public_key_pem": "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----\n", "key_algorithm": "ES256"}'  # 201 {"gpic_id": "..."}
-curl -sS "${H[@]}" https://api.trufo.ai/gproduct/pv/status -d '{"gp_id": "gp_..."}'
-curl -sS "${H[@]}" https://api.trufo.ai/org/ov/status -d '{}'  # {"oid", "status", "ov_active", "validated_expires_at"}
-```
 
 ### Generator products
 
@@ -152,7 +136,7 @@ curl -sS "${H[@]}" https://api.trufo.ai/org/ov/status -d '{}'  # {"oid", "status
 | `POST /gproduct/info/edit` | MFA, owner/admin | `{"gp_id": "...", "name": "..."}` | `status` |
 | `POST /gproduct/cancel` | MFA, owner/admin | `{"gp_id": "..."}` | `gp_id`, `cancel_at`, `removed` |
 
-A `gproduct-admin` key always reads its own organization: on `POST /gproduct/list` and [`POST /org/ov/status`](account-and-org-api.md#organization-validation-ov-status-and-uploads) the `oid` in the body does not select the organization.
+A `gproduct-admin` key always reads its own organization: on `POST /gproduct/list` and [`POST /org/ov/status`](account-and-org-api.md#organization-validation-ov-status-and-uploads) the `oid` in the body does not select the organization. For a walkthrough of provisioning and status polling with the key, see [Automation](../guides/5-c2pa-certificates.md#automation).
 
 ### Product Validation (PV) and Branded Product Validation (BPV) drafts, uploads, and status
 

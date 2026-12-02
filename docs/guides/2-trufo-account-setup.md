@@ -91,7 +91,7 @@ An MFA-verified owner or admin creates keys at [Organization Settings → API Ac
 | `watermark-test` / `watermark-prod` | Standalone watermark binding | Production: C2PA Signing or Watermark API plan |
 | `content-recover-test` / `content-recover-prod` | Watermark recovery | Production: C2PA Signing or Watermark API plan |
 | `tsa` | RFC 3161 timestamping | C2PA TSA plan |
-| `gproduct-admin` | Generator product instances and their credentials, and product, PV, BPV, and OV status, for automation without an MFA sign-in | — |
+| `gproduct-admin` | Generator product instances and their credentials, and product, PV, BPV, and OV status, for automation without an MFA sign-in ([Automation](5-c2pa-certificates.md#automation)) | — |
 | `sdk-download` | Installing the Local mode engine (Python extras and Docker image) | C2PA Signing or Watermark API plan, or test SDK access from [support@trufo.ai](mailto:support@trufo.ai); plus the *Trufo Library License* |
 
 [Platform API — API Keys](../reference/platform-api.md#api-keys) lists the exact endpoints each scope grants.

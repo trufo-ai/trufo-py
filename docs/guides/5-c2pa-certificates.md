@@ -71,7 +71,7 @@ Non-Python callers sign in and refresh tokens on `https://api.trufo.ai`, then se
 ### Steps
 
 1. In [app.trufo.ai/tca/certs/c2pa](https://app.trufo.ai/tca/certs/c2pa), switch to **Test** view and click **Create Test Product**. The name must be at most 54 UTF-8 bytes; the certificate subject becomes `CN=[TESTING] <name>`. Copy the `gp_id`.
-2. Create an instance (`POST /gproduct/instance/create`) and register an instance credential (`POST /gproduct/instance/credential/register`). Credentials must be EC P-256 (ES256) or Ed25519 (EdDSA); P-384 is for leaf keys only. The Python SDK makes these calls with a login session only. Automation that should not need an MFA sign-in each time can call the same endpoints directly over HTTP with a `gproduct-admin` API key; see [API key requests](../reference/certificates-api.md#api-key-requests-gproduct-admin).
+2. Create an instance (`POST /gproduct/instance/create`) and register an instance credential (`POST /gproduct/instance/credential/register`). Credentials must be EC P-256 (ES256) or Ed25519 (EdDSA); P-384 is for leaf keys only.
 3. Request a CSR JWT from the Registration Authority (`POST /ra/c2pa/csr-jwt` on `test.api.trufo.ai`) and enroll `c2pa-l1` on `https://test.ca.trufo.ai`. `request_c2pa_cert_test()` performs both calls.
 
    ```python
@@ -135,7 +135,7 @@ Non-Python callers sign in and refresh tokens on `https://api.trufo.ai`, then se
 
 Once an owner or admin submits the PV application in [app.trufo.ai](https://app.trufo.ai) and it is approved, list products with `POST /gproduct/list` (passing `{"oid": "<your-oid>"}`; `{}` returns `422`) to read your production `gp_id` and `validated_expires_at`. Field definitions are in [Certificates API — PV and BPV](../reference/certificates-api.md#product-validation-pv-and-branded-product-validation-bpv-drafts-uploads-and-status).
 
-Enrollment requires OV and PV to remain active (`403 OVNotActive`, `403 PVNotActive`). Track `validated_expires_at` from `POST /gproduct/list` and renew validations before your certificate renewal window.
+Enrollment requires OV and PV to remain active (`403 OVNotActive`, `403 PVNotActive`). Track `validated_expires_at` from `POST /gproduct/list` and renew validations before your certificate renewal window. See [Automation](#automation) for monitoring OV and PV expiry from a service.
 
 ---
 
@@ -145,7 +145,7 @@ Enrollment requires OV and PV to remain active (`403 OVNotActive`, `403 PVNotAct
 
 Model one instance (`gpi_id`) per independent key holder, such as one per signing service and region, or one per HSM partition. Keep the instance key and leaf keys in a KMS or HSM.
 
-Create the production instance and credential with the same `create_instance()` and `register_credential()` calls as the Test Flow, on the default production session, but use an `AWSKMSPrivateKey` or `GCPKMSPrivateKey` instance key (registering its `public_key_pem`) in place of `generate_keypair()`. See [Create an instance and register a KMS-backed credential](../topics/certificates.md#1-create-an-instance-and-register-a-kms-backed-credential).
+Create the production instance and credential with the same `create_instance()` and `register_credential()` calls as the Test Flow, on the default production session, but use an `AWSKMSPrivateKey` or `GCPKMSPrivateKey` instance key (registering its `public_key_pem`) in place of `generate_keypair()`. See [Create an instance and register a KMS-backed credential](../topics/certificates.md#1-create-an-instance-and-register-a-kms-backed-credential). To provision with a `gproduct-admin` API key instead, send the two HTTP requests in [Automation](#automation).
 
 ### Enroll a leaf certificate
 
@@ -202,6 +202,69 @@ To rotate an instance credential, register the new credential, move your enrollm
 - The OCSP responder reflects the revocation within about 60 seconds, but stapled responses fetched earlier stay valid until their own `nextUpdate` (7 days after `thisUpdate`).
 
 Request and error details: [Certificates (`/cert/list`, `/cert/revoke`)](../reference/certificates-api.md#certificates-certlist-certrevoke). Refreshing stapled responses: [6. Timestamps and OCSP](6-timestamps-and-ocsp.md).
+
+### Automation
+
+A service can renew certificates, provision new signers, and watch validation expiry with no one signed in. Each task needs only the credential below (the API-key endpoints also accept a session):
+
+| Task | Credential |
+| --- | --- |
+| Request a CSR JWT and enroll or renew a leaf certificate | Instance key, plus a fresh leaf key for the CSR |
+| Create instances; register, rotate, and revoke instance credentials | `gproduct-admin` API key |
+| List products; read PV, BPV, and OV status | `gproduct-admin` API key |
+| List or revoke certificates; save PV drafts; rename or cancel a product | MFA-verified session |
+
+An owner or admin creates the `gproduct-admin` key and replaces it before it expires ([Create API Keys](2-trufo-account-setup.md#5-create-api-keys)). The key covers every product in its organization and can change instances and credentials, so give it only to the services that provision or monitor. `create_instance()` and `register_credential()` take a login session; with the key, call the endpoints over HTTP:
+
+```python
+import os
+
+import requests
+
+from trufo.api.endpoints import TRUFO_API_URL
+
+
+def post(path: str, body: dict) -> dict:
+    resp = requests.post(
+        TRUFO_API_URL + path,
+        headers={"X-API-Key": os.environ["TRUFO_GPRODUCT_ADMIN_API_KEY"]},  # the full key, "gproduct-admin:..."
+        json=body,
+        timeout=60,
+    )
+    resp.raise_for_status()
+    return resp.json()
+```
+
+**Provision a signer.** Run once per new signer; every call creates another instance. Register the public half of an instance key that already lives in your KMS or HSM:
+
+```python
+from pathlib import Path
+
+gpi_id = post("/gproduct/instance/create", {"gp_id": "gp_...", "name": "signer-us-east"})["gpi_id"]
+gpic_id = post(
+    "/gproduct/instance/credential/register",
+    {
+        "gpi_id": gpi_id,
+        "public_key_pem": Path("instance_key_public.pem").read_text(),
+        "key_algorithm": "ES256",
+    },
+)["gpic_id"]
+```
+
+Store `gpi_id` and `gpic_id` with the signer's configuration. From there, `request_c2pa_cert()` enrolls and renews as in [Enroll a leaf certificate](#enroll-a-leaf-certificate), authenticating with the instance key alone.
+
+**Watch validation expiry.** Run on a schedule. Enrollment returns `403 OVNotActive` or `403 PVNotActive` once a validation lapses:
+
+```python
+ov = post("/org/ov/status", {})
+print("OV", ov["ov_active"], ov["validated_expires_at"])
+for product in post("/gproduct/list", {"oid": ov["oid"]})["gproducts"]:
+    print(product["gp_id"], product["pv_active"], product["validated_expires_at"])
+```
+
+Alert well before the earliest `validated_expires_at`: a renewal ends with an owner or admin submitting it in [app.trufo.ai](https://app.trufo.ai), followed by review.
+
+To rehearse provisioning in the Test Flow, send the two provisioning requests to `https://test.api.trufo.ai` with a test product's `gp_id`. The test host has no validation endpoints. Endpoint details: [Registration Authority](../reference/certificates-api.md#registration-authority-trufo-api).
 
 ---
 

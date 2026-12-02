@@ -88,7 +88,7 @@ See also [`AGENTS.md`](../../AGENTS.md) at the repository root. Read the documen
 
 ### Credentials
 
-Signing, watermarking, recovery, and TSA endpoints take an API key in the `X-API-Key` header (`load_api_key()`). Account, organization, API key, billing, validation-draft, and certificate management endpoints take an MFA-verified Bearer session instead (`trufo login --device` and `load_session()`), **except** `POST /ra/c2pa/csr-jwt`, which authenticates with an instance-key `client_assertion` JWS, and the generator product endpoints that also accept a `gproduct-admin` key. See [5. Create API Keys](2-trufo-account-setup.md#5-create-api-keys) and [6. Sign In From the CLI and Agents](2-trufo-account-setup.md#6-sign-in-from-the-cli-and-agents).
+Signing, watermarking, recovery, and TSA endpoints take an API key in the `X-API-Key` header (`load_api_key()`). Account, organization, API key, billing, validation-draft, and certificate management endpoints take an MFA-verified Bearer session instead (`trufo login --device` and `load_session()`), **except** `POST /ra/c2pa/csr-jwt`, which authenticates with an instance-key `client_assertion` JWS, and product list and details, instance and credential management, and OV, PV, and BPV status, which also accept a `gproduct-admin` key. See [5. Create API Keys](2-trufo-account-setup.md#5-create-api-keys) and [6. Sign In From the CLI and Agents](2-trufo-account-setup.md#6-sign-in-from-the-cli-and-agents).
 
 ### Actions that require a person in `app.trufo.ai`
 
