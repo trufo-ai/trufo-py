@@ -161,8 +161,9 @@ from trufo import get_content, list_content, set_content_status
 
 record = get_content(api_key, wid="v1.001a1b2c3d4")
 set_content_status(api_key, "inactive", wid=record.wid)
-# inactive: other organizations' recover calls get detection only, and the ID leaves
-# active-ID billing; your own organization can still look up and recover the record
+# inactive: stops public resolution on c2pa.trufo.ai, limits other organizations'
+# recover calls to detection only, and leaves active-ID billing; your own
+# organization can still look up and recover the record
 
 page = list_content(api_key, status="active", created_after="2026-04-01T00:00:00Z")
 for item in page.items:
@@ -184,6 +185,6 @@ Per-AI-system embeds record `ai_system_wid` (not `wid`) and cannot be deactivate
 
 ## Reference
 
-- Standalone bind, recovery, content records, and watermark billing: [Watermarking and Content API](../reference/watermarking-api.md)
+- Standalone bind, recovery, content records, C2PA Soft Binding Resolution API, and watermark billing: [Watermarking and Content API](../reference/watermarking-api.md)
 - Format restrictions for embedding and recovery: [Media Format Support](../reference/media-formats.md)
 - Complete runnable script: [watermarking.py](watermarking.py) (integrated watermarking during signing and recovery on the test host; the standalone `/bind/*` and `/content/*` examples are inline above)

@@ -39,7 +39,7 @@ Token refresh (`POST /account/refresh`), device authorization (`POST /account/de
 
 | Endpoint | Auth | Request | Response |
 | --- | --- | --- | --- |
-| `POST /org/ov/status` | MFA, member+ | `{"oid"?: "..."}` | `oid`, `status`, `application_id`, submitted legal/address/contact fields, `submitted_at`, `approved_at`, `reviewer_notes`, `ov_active` (bool), `validated_expires_at` (expiry of the active validation, else `null`) |
+| `POST /org/ov/status` | MFA, member+, or `gproduct-admin` key | `{"oid"?: "..."}` | `oid`, `status`, `application_id`, submitted legal/address/contact fields, `submitted_at`, `approved_at`, `reviewer_notes`, `ov_active` (bool), `validated_expires_at` (the validation's expiry, which may be in the past when `ov_active` is `false`; `null` if there is none). A `gproduct-admin` key receives only `oid`, `status`, `ov_active`, and `validated_expires_at` |
 | `POST /org/ov/upload` | MFA, owner/admin | `multipart/form-data`: `file` (PDF/image, max **50 MB**) + optional `oid` form field | `{"s3_key": "..."}` (reference the key in your OV submission). `400 FileTooLarge` above 50 MB |
 | `POST /org/ov/rep-signing/resend` | MFA, owner/admin | `{"oid"?: "..."}` | `{"status": "ok"}` (invalidates prior link and emails a fresh 7-day signing link to the authorized rep) |
 

@@ -71,7 +71,7 @@ Non-Python callers sign in and refresh tokens on `https://api.trufo.ai`, then se
 ### Steps
 
 1. In [app.trufo.ai/tca/certs/c2pa](https://app.trufo.ai/tca/certs/c2pa), switch to **Test** view and click **Create Test Product**. The name must be at most 54 UTF-8 bytes; the certificate subject becomes `CN=[TESTING] <name>`. Copy the `gp_id`.
-2. Create an instance (`POST /gproduct/instance/create`) and register an instance credential (`POST /gproduct/instance/credential/register`). Credentials must be EC P-256 (ES256) or Ed25519 (EdDSA); P-384 is for leaf keys only.
+2. Create an instance (`POST /gproduct/instance/create`) and register an instance credential (`POST /gproduct/instance/credential/register`). Credentials must be EC P-256 (ES256) or Ed25519 (EdDSA); P-384 is for leaf keys only. The Python SDK makes these calls with a login session only. Automation that should not need an MFA sign-in each time can call the same endpoints directly over HTTP with a `gproduct-admin` API key; see [API key requests](../reference/certificates-api.md#api-key-requests-gproduct-admin).
 3. Request a CSR JWT from the Registration Authority (`POST /ra/c2pa/csr-jwt` on `test.api.trufo.ai`) and enroll `c2pa-l1` on `https://test.ca.trufo.ai`. `request_c2pa_cert_test()` performs both calls.
 
    ```python

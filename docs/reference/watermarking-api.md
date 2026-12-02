@@ -144,4 +144,22 @@ Manage your own organization's production signing and binding records. Not meter
 
 ### `POST /content/status`
 
-**Request:** Exactly one of `cid`, `wid`, or `mid`, plus `"status": "active" | "inactive"`. Idempotent; does not delete records or alter signed files. Switching a `per_embed` record to `"inactive"` stops resolution to other organizations immediately and removes it from active-ID billing at the next UTC daily count. **Errors:** as `/content/get`; `404` for records without a `wid` (including `per_ai_system` records).
+**Request:** Exactly one of `cid`, `wid`, or `mid`, plus `"status": "active" | "inactive"`. Idempotent; does not delete records or alter signed files. Switching a `per_embed` record to `"inactive"` immediately stops resolution to other organizations on `/content/recover` and to unauthenticated callers on `https://c2pa.trufo.ai/v1`, and removes it from active-ID billing at the next UTC daily count. **Errors:** as `/content/get`; `404` for records without a `wid` (including `per_ai_system` records).
+
+---
+
+## C2PA Soft Binding Resolution API
+
+Unauthenticated read-side implementation of the C2PA Soft Binding Resolution API at **`https://c2pa.trufo.ai/v1`** (CORS enabled) for third-party C2PA validators and integrators. Resolves active, committed `per_embed` bindings only; inactive, deleted, uncommitted, and `per_ai_system` records are excluded.
+
+**Auth:** None.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /v1/services/supportedAlgorithms` | Returns Trufo's registered C2PA soft-binding algorithms (`ai.trufo.pawprint.watermark`, `ai.trufo.pawprint.fingerprint`). |
+| `GET /v1/matches/byBinding` | Query params: `alg`, `value` (base64-encoded UTF-8 `wid`), optional `maxResults` (integer ≥ 1, default `10`). Resolves active `ai.trufo.pawprint.watermark` bindings to `{"matches": [{"manifestId": "...", "endpoint"?: "..."}]}`. Unknown values, inactive bindings, and `ai.trufo.pawprint.fingerprint` queries return `{"matches": []}`. |
+| `POST /v1/matches/byBinding` | JSON body `{"alg": "...", "value": "..."}` with optional `maxResults` query param. Same resolution behavior as `GET /v1/matches/byBinding`. |
+| `GET /v1/manifests/{manifestId}` | Returns the raw C2PA manifest store (`Content-Type: application/c2pa`) for an active Trufo-hosted binding. Returns a bodyless `404` if absent, inactive, or hosted at an external `endpoint`. `returnActiveManifest=true` returns `400`. |
+| `POST /v1/matches/byContent` | Validates media `Content-Type` and optional `alg`/`hintAlg`/`hintValue`/`maxResults` query parameters and returns `{"matches": []}`. To decode watermarks directly from uploaded media, use authenticated [`POST /content/recover`](#post-contentrecover). |
+
+**Errors:** `400` malformed request, unsupported `alg`, invalid base64 `value`, or `returnActiveManifest=true`; `404` (empty body) unknown, inactive, or externally hosted manifest; `413` oversized `POST /v1/matches/byBinding` `value` (> 4,096 characters); `414` oversized `GET /v1/matches/byBinding` `value` (> 4,096 characters); `415` unsupported media type on `POST /v1/matches/byContent`.

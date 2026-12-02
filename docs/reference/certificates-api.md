@@ -125,16 +125,34 @@ Unauthenticated revocation status at `https://ocsp.trufo.ai` (`https://test.ocsp
 
 All RA endpoints run on `api.trufo.ai` / `eu.api.trufo.ai` (or `test.api.trufo.ai` for Test Flow, where OV, PV, and subscription checks are skipped for `c2pa-l1`).
 
-**Test Flow sign-in:** `test.api.trufo.ai` has no sign-in or token-refresh routes. Obtain and refresh the Bearer access token for every authenticated RA route on `test.api.trufo.ai` from `https://api.trufo.ai` (device authorization `/account/device/*` and `/account/refresh`), then send it to `test.api.trufo.ai`. `TrufoSession(base_api_url=TRUFO_API_URL_TEST)` does this automatically.
+**Test Flow sign-in:** `test.api.trufo.ai` has no sign-in or token-refresh routes. Obtain and refresh the Bearer access token for RA routes called with a session on `test.api.trufo.ai` from `https://api.trufo.ai` (device authorization `/account/device/*` and `/account/refresh`), then send it to `test.api.trufo.ai`. `TrufoSession(base_api_url=TRUFO_API_URL_TEST)` does this automatically.
+
+### API key requests (`gproduct-admin`)
+
+**`gproduct-admin` key on the test host:** `test.api.trufo.ai` accepts the key on `/gproduct/list`, `/gproduct/info`, and the instance and credential endpoints. `/gproduct/pv/status`, `/gproduct/bpv/status`, and `/org/ov/status` are served by the production hosts only.
+
+**`gproduct-admin` key and the Python SDK:** `create_instance()` and `register_credential()` require a login session. For direct requests, send `X-API-Key: gproduct-admin:<key>` to any endpoint whose Auth column lists that key:
+
+```bash
+KEY="gproduct-admin:..."  # the full key as issued; Test Flow products: use test.api.trufo.ai for the first two calls
+H=(-H "X-API-Key: $KEY" -H "Content-Type: application/json")
+curl -sS "${H[@]}" https://api.trufo.ai/gproduct/instance/create -d '{"gp_id": "gp_...", "name": "signer-1"}'  # 201 {"gpi_id": "..."}
+curl -sS "${H[@]}" https://api.trufo.ai/gproduct/instance/credential/register \
+  -d '{"gpi_id": "...", "public_key_pem": "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----\n", "key_algorithm": "ES256"}'  # 201 {"gpic_id": "..."}
+curl -sS "${H[@]}" https://api.trufo.ai/gproduct/pv/status -d '{"gp_id": "gp_..."}'
+curl -sS "${H[@]}" https://api.trufo.ai/org/ov/status -d '{}'  # {"oid", "status", "ov_active", "validated_expires_at"}
+```
 
 ### Generator products
 
 | Endpoint | Auth | Request | Response |
 | --- | --- | --- | --- |
-| `POST /gproduct/list` | MFA, member+ | `{"oid": "..."}` (required; `{}` returns `422`) | `gproducts[]`: `gp_id`, `name`, `implementation`, `pv_status`, `pv_active`, `branded`, `bpv_status`, `validated_expires_at`, `cancel_at` |
-| `POST /gproduct/info` | MFA, member+ | `{"gp_id": "..."}` | `gp_id`, `oid`, `name`, `created_by`, `created_at` |
+| `POST /gproduct/list` | MFA, member+, or `gproduct-admin` key | `{"oid": "..."}` (required; `{}` returns `422`) | `gproducts[]`: `gp_id`, `name`, `implementation`, `pv_status`, `pv_active`, `branded`, `bpv_status`, `validated_expires_at`, `cancel_at` |
+| `POST /gproduct/info` | MFA, member+, or `gproduct-admin` key | `{"gp_id": "..."}` | `gp_id`, `oid`, `name`, `created_by`, `created_at` |
 | `POST /gproduct/info/edit` | MFA, owner/admin | `{"gp_id": "...", "name": "..."}` | `status` |
 | `POST /gproduct/cancel` | MFA, owner/admin | `{"gp_id": "..."}` | `gp_id`, `cancel_at`, `removed` |
+
+A `gproduct-admin` key always reads its own organization: on `POST /gproduct/list` and [`POST /org/ov/status`](account-and-org-api.md#organization-validation-ov-status-and-uploads) the `oid` in the body does not select the organization.
 
 ### Product Validation (PV) and Branded Product Validation (BPV) drafts, uploads, and status
 
@@ -145,12 +163,12 @@ Drafts can be read, saved, and discarded programmatically, and supporting docume
 | `GET /gproduct/pv/draft` | MFA, member+ | *(no body)* | `{"draft": {<PV draft fields>} \| null}` |
 | `POST /gproduct/pv/draft/save` | MFA, owner/admin | Any subset of the PV draft fields below | `{"status": "ok"}` |
 | `POST /gproduct/pv/draft/discard` | MFA, owner/admin | `{}` | `{"status": "ok"}` |
-| `POST /gproduct/pv/status` | MFA, member+ | `{"gp_id": "..."}` | `gp_id`, `status` (`"none"` \| `"pending"` \| `"reviewing"` \| `"approved"` \| `"rejected"`), `application_id`, the submitted PV fields, `submitted_at`, `approved_at`, `validated_expires_at`, `has_validated_info`, `pv_active`, `reviewer_notes` |
+| `POST /gproduct/pv/status` | MFA, member+, or `gproduct-admin` key | `{"gp_id": "..."}` | `gp_id`, `status` (`"none"` \| `"pending"` \| `"reviewing"` \| `"approved"` \| `"rejected"`), `application_id`, the submitted PV fields, `submitted_at`, `approved_at`, `validated_expires_at`, `has_validated_info`, `pv_active`, `reviewer_notes` |
 | `POST /gproduct/pv/upload` | MFA, owner/admin | `multipart/form-data`: `file` + optional `gp_id` form field | `{"s3_key": "..."}` |
 | `GET /gproduct/bpv/draft` | MFA, member+ | *(no body)* | `{"draft": {<BPV draft fields>} \| null}` |
 | `POST /gproduct/bpv/draft/save` | MFA, owner/admin | Any subset of the BPV draft fields below | `{"status": "ok"}` |
 | `POST /gproduct/bpv/draft/discard` | MFA, owner/admin | `{}` | `{"status": "ok"}` |
-| `POST /gproduct/bpv/status` | MFA, member+ | `{"gp_id": "..."}` | `gp_id`, `status`, `application_id`, the submitted BPV fields, `submitted_at`, `approved_at`, `validated_expires_at`, `has_validated_info`, `bpv_active`, `reviewer_notes` |
+| `POST /gproduct/bpv/status` | MFA, member+, or `gproduct-admin` key | `{"gp_id": "..."}` | `gp_id`, `status`, `application_id`, the submitted BPV fields, `submitted_at`, `approved_at`, `validated_expires_at`, `has_validated_info`, `bpv_active`, `reviewer_notes` |
 | `POST /gproduct/bpv/upload` | MFA, owner/admin | `multipart/form-data`: `file` + optional `gp_id` form field | `{"s3_key": "..."}` |
 
 **Drafts:** One PV draft and one BPV draft per organization. Every field is optional and nullable; `draft/save` updates only the fields present in the body and leaves the rest unchanged.
@@ -202,11 +220,11 @@ Drafts can be read, saved, and discarded programmatically, and supporting docume
 
 | Endpoint | Auth | Request | Response |
 | --- | --- | --- | --- |
-| `POST /gproduct/instance/create` | MFA, owner/admin | `{"gp_id": "...", "name": "..."}` | `{"gpi_id": "..."}` (201) |
-| `POST /gproduct/instance/list` | MFA, member+ | `{"gp_id": "..."}` | `{"instances": [{"gpi_id", "name", "record_id"}]}` |
-| `POST /gproduct/instance/info` | MFA, member+ | `{"gpi_id": "..."}` | `{"gpi_id", "gp_id", "oid", "name", "record_id", "created_by", "created_at"}` (`created_at` ISO 8601 or `null`) |
-| `POST /gproduct/instance/edit` | MFA, owner/admin | `{"gpi_id": "...", "name": "..."}` | `{"status": "ok"}` |
-| `POST /gproduct/instance/delete` | MFA, owner/admin | `{"gpi_id": "..."}` | `{"status": "ok"}` |
+| `POST /gproduct/instance/create` | MFA, owner/admin, or `gproduct-admin` key | `{"gp_id": "...", "name": "..."}` | `{"gpi_id": "..."}` (201) |
+| `POST /gproduct/instance/list` | MFA, member+, or `gproduct-admin` key | `{"gp_id": "..."}` | `{"instances": [{"gpi_id", "name", "record_id"}]}` |
+| `POST /gproduct/instance/info` | MFA, member+, or `gproduct-admin` key | `{"gpi_id": "..."}` | `{"gpi_id", "gp_id", "oid", "name", "record_id", "created_by", "created_at"}` (`created_at` ISO 8601 or `null`) |
+| `POST /gproduct/instance/edit` | MFA, owner/admin, or `gproduct-admin` key | `{"gpi_id": "...", "name": "..."}` | `{"status": "ok"}` |
+| `POST /gproduct/instance/delete` | MFA, owner/admin, or `gproduct-admin` key | `{"gpi_id": "..."}` | `{"status": "ok"}` |
 
 `record_id` is the product's C2PA conformance record ID (from PV).
 
@@ -218,10 +236,10 @@ At most **2 active credentials per instance** (enables zero-downtime key rotatio
 
 | Endpoint | Auth | Request | Response |
 | --- | --- | --- | --- |
-| `POST /gproduct/instance/credential/register` | MFA, owner/admin | `{"gpi_id": "...", "public_key_pem": "...", "key_algorithm": "ES256" \| "EdDSA", "label"?: "..."}` | `{"gpic_id": "..."}` (201) |
-| `POST /gproduct/instance/credential/list` | MFA, member+ | `{"gpi_id": "..."}` | `{"credentials": [{"gpic_id", "gpi_id", "key_algorithm", "label", "created_at", "revoked", "revoked_at"}]}` (revoked credentials included, with `revoked: true`) |
-| `POST /gproduct/instance/credential/edit` | MFA, owner/admin | `{"gpic_id": "...", "label": "..."}` | `{"status": "ok"}` |
-| `POST /gproduct/instance/credential/revoke` | MFA, owner/admin | `{"gpic_id": "..."}` | `{"status": "ok"}` |
+| `POST /gproduct/instance/credential/register` | MFA, owner/admin, or `gproduct-admin` key | `{"gpi_id": "...", "public_key_pem": "...", "key_algorithm": "ES256" \| "EdDSA", "label"?: "..."}` | `{"gpic_id": "..."}` (201) |
+| `POST /gproduct/instance/credential/list` | MFA, member+, or `gproduct-admin` key | `{"gpi_id": "..."}` | `{"credentials": [{"gpic_id", "gpi_id", "key_algorithm", "label", "created_at", "revoked", "revoked_at"}]}` (revoked credentials included, with `revoked: true`) |
+| `POST /gproduct/instance/credential/edit` | MFA, owner/admin, or `gproduct-admin` key | `{"gpic_id": "...", "label": "..."}` | `{"status": "ok"}` |
+| `POST /gproduct/instance/credential/revoke` | MFA, owner/admin, or `gproduct-admin` key | `{"gpic_id": "..."}` | `{"status": "ok"}` |
 
 **Errors:** `400 InvalidPublicKey` (unparseable PEM), `400 UnsupportedKeyAlgorithm`, `400 AlgorithmMismatch` (`key_algorithm` does not match the key), `400` with a sentence detail when the instance already has 2 active credentials (revoke one first; revoked credentials do not count), `400 AlreadyRevoked` (revoke), `404 InstanceNotFound`, `404 CredentialNotFound` (edit, revoke).
 

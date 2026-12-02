@@ -5,6 +5,7 @@ Normative specification for Trufo HTTP conventions, hosts, regions, authenticati
 - **Global API:** `https://api.trufo.ai`
 - **Europe API:** `https://eu.api.trufo.ai`
 - **Test API:** `https://test.api.trufo.ai` (C2PA signing in direct REQUEST and Local modes, watermark recovery, standalone binding, and certificate test flow)
+- **Soft Binding Resolution API:** `https://c2pa.trufo.ai/v1` (unauthenticated C2PA read-side resolution for active `per_embed` watermark bindings; see [Watermarking and Content API](watermarking-api.md#c2pa-soft-binding-resolution-api))
 
 ---
 
@@ -81,7 +82,7 @@ The API host you call determines where Cloud-mode content is processed. There is
 | AI systems (`/ai-system/*`) | Shared — registered once, usable on every endpoint (including test) |
 | Software agent records (`/c2pa/software-agent/*`) | Regional — register on the same endpoint you sign against |
 | Request logs | Regional |
-| CA (`ca.trufo.ai`), OCSP (`ocsp.trufo.ai`), shared TSA (`tsa.trufo.ai`) | Global — dedicated TSA endpoints (including EU capacity) are available via [support@trufo.ai](mailto:support@trufo.ai) |
+| CA (`ca.trufo.ai`), OCSP (`ocsp.trufo.ai`), shared TSA (`tsa.trufo.ai`), Soft Binding Resolution (`c2pa.trufo.ai`) | Global — dedicated TSA endpoints (including EU capacity) are available via [support@trufo.ai](mailto:support@trufo.ai) |
 
 An organization's `default_content_region` setting applies to dashboard workflows only; it does not restrict which API host accepts your credentials.
 
@@ -101,6 +102,7 @@ API keys are created and revoked by an MFA-verified owner or admin in [Organizat
 | `content-recover-test` | `/content/recover` on `test.api.trufo.ai` | — |
 | `content-recover-prod` | `/content/recover` on production hosts | C2PA Signing or Watermark API plan |
 | `tsa` | RFC 3161 timestamping on `tsa.trufo.ai` (or dedicated TSA host) | C2PA TSA plan |
+| `gproduct-admin` | `/gproduct/list`, `/gproduct/info`, `/gproduct/instance/*`, `/gproduct/instance/credential/*`, `/gproduct/pv/status`, `/gproduct/bpv/status`, `/org/ov/status` (the status endpoints on production hosts only) | — |
 | `sdk-download` | Downloading local engine wheels from `packages.trufo.ai` (Python SDK extras and Docker image) | C2PA Signing or Watermark API plan (or test SDK access from support@trufo.ai) + Trufo Library License |
 
 ---
@@ -117,7 +119,7 @@ Managed in [app.trufo.ai](https://app.trufo.ai) by an MFA-verified owner or admi
 
 ## Access Tokens (Device Authorization Flow)
 
-Interactive and Registration Authority endpoints require an MFA-verified `Authorization: Bearer <jwt>` access token. Access tokens last ~2 hours; refresh tokens last **7 days** and rotate on every use (single-use). MFA status carries across refreshes.
+Interactive and Registration Authority endpoints require an MFA-verified `Authorization: Bearer <jwt>` access token; the generator product endpoints listed for `gproduct-admin` under [API Keys](#api-keys) also accept that key. Access tokens last ~2 hours; refresh tokens last **7 days** and rotate on every use (single-use). MFA status carries across refreshes.
 
 Sign-in and refresh (`/account/device/*`, `/account/loopback/token`, `/account/refresh`) are served by both production hosts. `test.api.trufo.ai` does not serve them: it accepts tokens issued by `https://api.trufo.ai`, and `TrufoSession` signs in and refreshes there when it targets the test host.
 

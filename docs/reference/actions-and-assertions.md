@@ -110,11 +110,12 @@ JSON-LD capture/asset metadata (C2PA 2.4 §18.17.3, gathered only — omit `plac
 
 | Prefix | URI | Supported fields |
 | --- | --- | --- |
+| `Iptc4xmpCore` | `http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/` | `Scene` |
 | `Iptc4xmpExt` | `http://iptc.org/std/Iptc4xmpExt/2008-02-29/` | `DigImageGUID`, `DigitalSourceType`, `EventId`, `Genre`, `ImageRating`, `ImageRegion`, `LocationCreated`, `LocationShown`, `MaxAvailHeight`, `MaxAvailWidth`, `RegistryId` |
 | `crs` | `http://ns.adobe.com/camera-raw-settings/1.0/` | Standard Adobe Camera Raw settings (`Exposure`, `Contrast`, `Temperature`, `Tint`, `WhiteBalance`, `Crop*`, `ToneCurve*`, etc.) |
-| `dc` | `http://purl.org/dc/elements/1.1/` | `coverage`, `date`, `format`, `identifier`, `language`, `relation`, `type` |
+| `dc` | `http://purl.org/dc/elements/1.1/` | `coverage`, `created`, `date`, `format`, `identifier`, `language`, `modified`, `relation`, `title`, `type` |
 | `exif` | `http://ns.adobe.com/exif/1.0/` | Standard EXIF 1.0 capture & GPS fields (`DateTimeOriginal`, `ExposureTime`, `FNumber`, `FocalLength`, `GPSLatitude`, `GPSLongitude`, `ISOSpeedRatings`, etc.) |
-| `exifEX` | `http://cipa.jp/exif/1.0/` | `BodySerialNumber`, `Gamma`, `ISOSpeed`, `ISOSpeedLatitudeyyy`, `ISOSpeedLatitudezzz`, `InteroperabilityIndex`, `LensMake`, `LensModel`, `LensSerialNumber`, `LensSpecification`, `PhotographicSensitivity`, `RecommendedExposureIndex`, `SensitivityType`, `StandardOutput-Sensitivity` |
+| `exifEX` | `http://cipa.jp/exif/1.0/` | `Acceleration`, `BodySerialNumber`, `CameraElevationAngle`, `CameraFirmware`, `CompositeImage`, `Gamma`, `Humidity`, `ISOSpeed`, `ISOSpeedLatitudeyyy`, `ISOSpeedLatitudezzz`, `ImageEditingSoftware`, `ImageUniqueID`, `InteroperabilityIndex`, `LensMake`, `LensModel`, `LensSerialNumber`, `LensSpecification`, `MetadataEditingSoftware`, `PhotographicSensitivity`, `Pressure`, `RAWDevelopingSoftware`, `RecommendedExposureIndex`, `SensitivityType`, `SourceExposureTimesOfCompositeImage`, `SourceImageNumberOfCompositeImage`, `StandardOutput-Sensitivity`, `Temperature`, `WaterDepth` |
 | `pdf` | `http://ns.adobe.com/pdf/1.3/` | `Keywords`, `PDFVersion`, `Producer`, `Trapped` |
 | `photoshop` | `http://ns.adobe.com/photoshop/1.0/` | `Category`, `City`, `ColorMode`, `Country`, `DateCreated`, `DocumentAncestors`, `History`, `ICCProfile`, `State`, `SupplementalCategories`, `TextLayers`, `TransmissionReference`, `Urgency` |
 | `plus` | `http://ns.useplus.org/ldf/xmp/1.0/` | `FileNameAsDelivered`, `FirstPublicationDate`, `ImageFileFormatAsDelivered`, `ImageFileSizeAsDelivered`, `ImageType`, `Version` |

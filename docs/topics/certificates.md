@@ -98,7 +98,7 @@ The C2PA Certificate plan is purchased per generator product, for one of three i
 
 ### 1. Create an instance and register a KMS-backed credential
 
-Model one instance (`gpi_id`) per independent key holder. Storing the instance key (and leaf key) in **AWS KMS** or **Google Cloud KMS** keeps private keys non-exportable:
+Model one instance (`gpi_id`) per independent key holder. The Python SDK makes these calls with a login session only. Automation that should not need an MFA sign-in each time can call the same endpoints directly over HTTP with a `gproduct-admin` API key; see [API key requests](../reference/certificates-api.md#api-key-requests-gproduct-admin). Storing the instance key (and leaf key) in **AWS KMS** or **Google Cloud KMS** keeps private keys non-exportable:
 
 ```python
 import boto3
