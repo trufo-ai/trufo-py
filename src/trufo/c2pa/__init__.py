@@ -22,6 +22,7 @@ from trufo.c2pa.watermark import (
     WatermarkMode,
     WatermarkProfile,
     WatermarkSettings,
+    WatermarkStrength,
 )
 
 __all__ = [
@@ -44,4 +45,5 @@ __all__ = [
     "WatermarkMode",
     "WatermarkProfile",
     "WatermarkSettings",
+    "WatermarkStrength",
 ]

@@ -34,6 +34,7 @@ EXPORTED_NAMES = {
         RedactableAssertion RedactionReason RemoteManifestSettings SignedIngredientPolicy
         SignedInputPolicy ThumbnailPolicy ThumbnailSettings ThumbnailSize TrufoAction UserAssertion
         WatermarkEffort WatermarkIDAllocationMode WatermarkMode WatermarkProfile WatermarkSettings
+        WatermarkStrength
     """,
 }
 

@@ -59,6 +59,7 @@ from trufo.c2pa.watermark import (
     WatermarkIDAllocationMode,
     WatermarkMode,
     WatermarkSettings,
+    WatermarkStrength,
 )
 from trufo.util.deprecation import deprecated_aliases
 from trufo.util.optional_imports import require_provenance_module
@@ -187,11 +188,14 @@ def _validate_watermark_action(entry: Any) -> None:
         WatermarkMode.validate(params["mode"])
     if "wid_allocation_mode" in params:
         WatermarkIDAllocationMode.validate(params["wid_allocation_mode"])
+    if "wm_strength" in params:
+        WatermarkStrength.validate(params["wm_strength"])
     unsupported = set(params) - {
         "effort_policy",
         "effort",
         "mode",
         "wid_allocation_mode",
+        "wm_strength",
     }
     if unsupported:
         raise ValueError(f"Unsupported watermark parameter(s): {', '.join(sorted(unsupported))}.")

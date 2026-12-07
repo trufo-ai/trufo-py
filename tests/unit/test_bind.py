@@ -65,6 +65,8 @@ def test_bind_watermark(trufo_api, assert_frozen_fields):
     ],
 )
 def test_allocation_keys(trufo_api, task_answer, bind, argument, kwargs, api_url, path):
+    # the embed on Trufo's servers also takes the watermark strength
+    keys = {**PER_AI_SYSTEM, "wm_strength": "light"} if path == "/bind/watermark" else PER_AI_SYSTEM
     if kwargs:
         answer = (202, task_answer("queued", "watermark"))
     else:
@@ -79,12 +81,10 @@ def test_allocation_keys(trufo_api, task_answer, bind, argument, kwargs, api_url
     trufo_api.answer("GET", f"{api_url}/tasks/task-1", task_answer(task_type="watermark"))
     trufo_api.answer("GET", "https://download.example/output", b"marked")
 
-    bind(
-        KEY, argument, **kwargs, **({"mime_type": "image/jpeg"} if kwargs else {}), **PER_AI_SYSTEM
-    )
+    bind(KEY, argument, **kwargs, **({"mime_type": "image/jpeg"} if kwargs else {}), **keys)
 
     (sent,) = [r.json for r in trufo_api.requests if r.url == f"{api_url}{path}"]
-    assert sent.items() >= PER_AI_SYSTEM.items()
+    assert sent.items() >= keys.items()
 
 
 def test_mode_and_refusals(trufo_api):
@@ -97,6 +97,15 @@ def test_mode_and_refusals(trufo_api):
         ({"mode": "provenance", "wid_allocation_mode": "per_embed"}, ValueError),
         ({"wid_allocation_mode": "per_asset"}, NotImplementedError),
         ({"ai_involvement": "ai_assisted"}, ValueError),
+        ({"wm_strength": "heavy"}, ValueError),
+        (
+            {
+                "wm_strength": "heavy",
+                "execution_mode": ExecutionMode.TASK,
+                "mime_type": "image/jpeg",
+            },
+            ValueError,
+        ),
     ]:
         with pytest.raises(error):
             bind_watermark(KEY, MEDIA, **kwargs)
@@ -114,18 +123,33 @@ def test_bind_reserve(trufo_api, assert_frozen_fields):
     assert [r.json for r in trufo_api.requests] == [{"mime_type": "image/jpeg"}]
 
 
-@pytest.mark.parametrize("settings", [None, WatermarkSettings(), WatermarkSettings("fast")])
-def test_watermark_media(fake_engine, settings):
-    assert watermark_media(MEDIA, PACKAGE, watermark_settings=settings) == fake_engine.watermarked
+@pytest.mark.parametrize(
+    "kwargs, options",
+    [
+        ({"watermark_settings": None}, {}),
+        ({"watermark_settings": WatermarkSettings()}, {"mode": "default"}),
+        ({"watermark_settings": WatermarkSettings("fast")}, {"mode": "fast"}),
+        ({"wm_strength": "light"}, {"wm_strength": "light"}),
+        (
+            {"watermark_settings": WatermarkSettings("fast"), "wm_strength": "light"},
+            {"mode": "fast", "wm_strength": "light"},
+        ),
+    ],
+)
+def test_watermark_media(fake_engine, kwargs, options):
+    assert watermark_media(MEDIA, PACKAGE, **kwargs) == fake_engine.watermarked
     (call,) = fake_engine.calls
     assert (call.function, call.args) == (
         "embed",
         (MEDIA, SimpleNamespace(**PACKAGE)),
     )
-    assert call.kwargs == ({} if settings is None else {"mode": settings.profile.value})
+    assert call.kwargs == options
 
 
 def test_watermark_media_refusals(fake_engine):
+    with pytest.raises(ValueError, match="InvalidWmStrength"):
+        watermark_media(MEDIA, PACKAGE, wm_strength="heavy")
+    assert fake_engine.calls == []
     fake_engine.uninstall()
     # the settings are checked first
     with pytest.raises(TypeError, match="WatermarkSettings"):
@@ -165,16 +189,17 @@ def test_signed_media_sends_only_the_store(trufo_api, fake_engine):
     ]
 
 
-def test_submit_bind_watermark(trufo_api, task_answer):
+@pytest.mark.parametrize("strength", [{}, {"wm_strength": "light"}])
+def test_submit_bind_watermark(trufo_api, task_answer, strength):
     trufo_api.answer(
         "POST", f"{TRUFO_API_URL}/bind/watermark", (202, task_answer("queued", "watermark"))
     )
-    receipt = submit_bind_watermark(KEY, "input-reference", **PER_AI_SYSTEM)
+    receipt = submit_bind_watermark(KEY, "input-reference", **PER_AI_SYSTEM, **strength)
     assert receipt == TaskReceipt(
         "task-1", TaskType.WATERMARK, TaskStatus.QUEUED, "2026-09-19T12:05:00Z", 60
     )
     assert [r.json for r in trufo_api.requests] == [
-        {"media_input_s3": "input-reference", **PER_AI_SYSTEM, "execution_mode": "task"}
+        {"media_input_s3": "input-reference", **PER_AI_SYSTEM, **strength, "execution_mode": "task"}
     ]
 
 

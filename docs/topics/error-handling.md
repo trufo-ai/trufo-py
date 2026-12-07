@@ -92,7 +92,7 @@ In raw REST or `trufo-local` Docker integrations, inspect the `warnings` array o
 
 | Route / Operation | Safe to retry? | Notes |
 | --- | --- | --- |
-| Read endpoints (`GET /tasks/{task_id}`, `POST /content/{get,list}`, `POST /cert/list`, `POST /gproduct/list`, `POST /account/info`, `POST /org/*` reads, `POST /billing/*` reads) | **Yes** | Pure reads |
+| Read endpoints (`GET /tasks/{task_id}`, `POST /tasks/list`, `POST /content/{get,list}`, `POST /cert/list`, `POST /gproduct/list`, `POST /account/info`, `POST /org/*` reads, `POST /billing/*` reads) | **Yes** | Pure reads |
 | `POST /bind/commit` | **Yes (same manifest)** | Idempotent on identical retries; returns `409 AlreadyCommitted` if retried with a different manifest |
 | `POST /content/status` | **Yes** | Setting the same `"active"` / `"inactive"` state is idempotent |
 | `POST /cert/revoke` | **Yes (with `revocation_time`)** | Repeating without `revocation_time` returns `400 AlreadyRevoked`; concurrent revokes return `409` |
