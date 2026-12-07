@@ -15,7 +15,7 @@ Ordered array of `[name, params]` pairs. Media actions run in order, each feedin
 | `"trim"` | `{"start"?: number, "end"?: number}` | `c2pa.trimmed` |
 | `"transcode"` | `{"target_mime_type"?: str, "quality"?: int, "video_codec"?: str, "crf"?: int, "audio_codec"?: str, "audio_bitrate"?: int}` | `c2pa.transcoded` (or `c2pa.repackaged` if all streams copied) |
 | `"repackage"` | `{"target_mime_type": "video/mp4" \| "video/quicktime"}` | `c2pa.repackaged` |
-| `"watermark"` | `{"wid_allocation_mode"?: str, "effort_policy"?: str}` | `c2pa.watermarked.bound` (`per_embed`) or `c2pa.watermarked.unbound` (`per_ai_system`) |
+| `"watermark"` | `{"wid_allocation_mode"?: str, "effort_policy"?: str, "wm_strength"?: str}` | `c2pa.watermarked.bound` (`per_embed`) or `c2pa.watermarked.unbound` (`per_ai_system`) |
 | `"publish"` | `{}` | `c2pa.published` |
 | `"redact"` | `{"label": str, "reason": str}` | `c2pa.redacted` |
 
@@ -58,6 +58,7 @@ Off by default; at most one entry per request. Place **last** after media action
 | --- | --- | --- |
 | `wid_allocation_mode` | `"per_embed"` or `"per_ai_system"` (`"per_asset"` returns `501`) | `"per_embed"` |
 | `effort_policy` | `"require"`, `"require_if_supported"`, `"best_effort"` | `"require"` |
+| `wm_strength` | `"default"` or `"light"` (another value returns `400 InvalidWmStrength`); see [`wm_strength`](../topics/watermarking.md#wm_strength) | `"default"` |
 
 - `"per_embed"`: allocates a new watermark ID, writes `c2pa.watermarked.bound` + `c2pa.soft-binding` (`alg: "ai.trufo.pawprint.watermark"`). Requires `skip_manifest_storage: false` (`400 ManifestStorageRequired`).
 - `"per_ai_system"`: requires an `ai_system` assertion in the same request; embeds the AI system's shared ID and writes `c2pa.watermarked.unbound` (no soft-binding assertion).

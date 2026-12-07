@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.3] — 2026-12-07
+
+### Added
+
+- `wm_strength` on the watermark action, `bind_watermark()` (`POST /bind/watermark`) and `watermark_media()`:
+  `"default"`, or `"light"` for PawPrint Light, for audio that needs to be high-fidelity. See
+  [`wm_strength`](docs/topics/watermarking.md#wm_strength).
+- In Local mode, `wm_strength` needs trufo-provenance 2.4.3 or later, which the `local-sign-only` and
+  `local-full` extras now require.
+- `POST /tasks/list` lists your organization's queued and running tasks. See
+  [`POST /tasks/list`](docs/reference/signing-api.md#post-taskslist).
+
 ### Changed
 
 - The [C2PA Certificates guide](docs/guides/5-c2pa-certificates.md#automation) now shows how to
@@ -937,7 +949,8 @@ Minor-version bump marks the general availability of the production C2PA signing
 - `trufo.intf`: credential storage and loading (env vars + file), CLI entry point.
 - PyPI trusted publishing via GitHub Actions (OIDC, no API tokens required).
 
-[Unreleased]: https://github.com/trufo-ai/trufo-py/compare/v2.4.2...HEAD
+[Unreleased]: https://github.com/trufo-ai/trufo-py/compare/v2.4.3...HEAD
+[2.4.3]: https://github.com/trufo-ai/trufo-py/compare/v2.4.2...v2.4.3
 [2.4.2]: https://github.com/trufo-ai/trufo-py/compare/v2.4.1...v2.4.2
 [2.4.1]: https://github.com/trufo-ai/trufo-py/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/trufo-ai/trufo-py/compare/v2.3.2...v2.4.0

@@ -96,9 +96,9 @@ API keys are created and revoked by an MFA-verified owner or admin in [Organizat
 | --- | --- | --- |
 | `trufo-api` | Sign-in for interactive sessions: device authorization flow (`/account/device/*`) and browser loopback login (`/account/loopback/token`) | — |
 | `c2pa-sign-test` | `/c2pa/sign` on `test.api.trufo.ai`; `/ai-system/*` and `/c2pa/software-agent/*` on production hosts | — |
-| `c2pa-sign-prod` | `/c2pa/sign`, `/io/get-s3-upload-url`, `/tasks/{task_id}`, `/content/{get,list,status}`, `/ai-system/*`, `/c2pa/software-agent/*` on production hosts | C2PA Signing plan |
+| `c2pa-sign-prod` | `/c2pa/sign`, `/io/get-s3-upload-url`, `/tasks/{task_id}`, `/tasks/list`, `/content/{get,list,status}`, `/ai-system/*`, `/c2pa/software-agent/*` on production hosts | C2PA Signing plan |
 | `watermark-test` | `/bind/*` on `test.api.trufo.ai`; `/ai-system/*` on production hosts | — |
-| `watermark-prod` | `/bind/*`, `/io/get-s3-upload-url`, `/tasks/{task_id}`, `/content/{get,list,status}`, `/ai-system/*` on production hosts | C2PA Signing or Watermark API plan |
+| `watermark-prod` | `/bind/*`, `/io/get-s3-upload-url`, `/tasks/{task_id}`, `/tasks/list`, `/content/{get,list,status}`, `/ai-system/*` on production hosts | C2PA Signing or Watermark API plan |
 | `content-recover-test` | `/content/recover` on `test.api.trufo.ai` | — |
 | `content-recover-prod` | `/content/recover` on production hosts | C2PA Signing or Watermark API plan |
 | `tsa` | RFC 3161 timestamping on `tsa.trufo.ai` (or dedicated TSA host) | C2PA TSA plan |

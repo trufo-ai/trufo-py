@@ -1,6 +1,6 @@
 # Signing API Reference
 
-Normative specification for C2PA signing endpoints (`/c2pa/sign`), ephemeral S3 uploads (`/io/get-s3-upload-url`), asynchronous tasks (`GET /tasks/{task_id}`), Local mode behavior, `manifest_settings` wire JSON, and operational limits.
+Normative specification for C2PA signing endpoints (`/c2pa/sign`), ephemeral S3 uploads (`/io/get-s3-upload-url`), asynchronous tasks (`GET /tasks/{task_id}`, `POST /tasks/list`), Local mode behavior, `manifest_settings` wire JSON, and operational limits.
 
 See [Platform API](platform-api.md) for hosts, auth headers, regions, and common errors, and [Actions and Assertions](actions-and-assertions.md) for `actions`, `assertions`, and `signed_input_policy`.
 
@@ -157,6 +157,18 @@ Poll an asynchronous `c2pa_sign` or `watermark` task on the **same API region** 
 - When `failed` or `expired`, `error` carries `{code, http_status, message?}` inside the HTTP 200 status payload. Error codes: `invalid_input` (400), `permission_denied` (403), `input_not_found` (404), `capacity_exceeded` (429), `processing_failed` (500), `worker_lost` (500), `start_timeout` (503), `execution_timeout` (504). Queue rejection at submission returns `503 queue_submission_failed` with no `task_id`.
 
 **Validation timing:** Watermark action validation, `branded_gp_id`, `assertions`, and created-placement checks run synchronously at submission (returning 4xx with no task created). Media-dependent checks (`signed_input_policy`, ingredient media parsing, format restrictions) run in the worker and surface in `error`.
+
+---
+
+## `POST /tasks/list`
+
+List your organization's queued and running tasks, newest first, on the **same API region** where they were submitted.
+
+**Auth:** Same as `GET /tasks/{task_id}`: a key lists the tasks of its own scope (`c2pa-sign-prod` for `c2pa_sign`, `watermark-prod` for `watermark`).
+
+**Request:** `{}`.
+
+**Response (200):** `tasks`, a list of `{task_id, status}` with `status` `queued` or `running`. Finished tasks are not listed; read a task by ID for its result.
 
 ---
 

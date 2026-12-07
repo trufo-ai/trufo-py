@@ -214,6 +214,7 @@ def test_redact_reasons(trufo_api, reason, expected):
                 {"effort": "require"},
                 {"mode": "provenance"},
                 {"wid_allocation_mode": "per_ai_system"},
+                {"wm_strength": "light"},
             )
         ],
         *[
@@ -226,6 +227,7 @@ def test_redact_reasons(trufo_api, reason, expected):
                 ({"apply": True}, "replaced by 'effort_policy'"),
                 ({"mode": "attestation"}, "mode"),
                 ({"wid_allocation_mode": "provenance"}, "WatermarkIDAllocationMode"),
+                ({"wm_strength": "heavy"}, "InvalidWmStrength"),
                 ({"mode": "provenance", "wid_allocation_mode": "per_embed"}, "'mode', not both"),
                 ({"ai_compliance_label": "ai_generated"}, "Unsupported watermark parameter"),
                 (

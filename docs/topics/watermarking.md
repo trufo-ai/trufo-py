@@ -23,6 +23,27 @@ Watermarking is **off by default**. Include at most one `["watermark", {...}]` e
 
 > **Important:** `"require_if_supported"` checks only whether the **MIME type** is watermark-capable. A file of a supported type that hits a per-file restriction — for example a CMYK JPEG, HDR content, a 1-bit TIFF, or a fragmented MP4 — still fails the sign. Use `"best_effort"` if those files should also fall back to signing without a watermark. See [Media Format Support](../reference/media-formats.md).
 
+### `wm_strength`
+
+Selects the watermark for audio files and video audio tracks. Either value is accepted for every supported media type; images and video frames are marked the same.
+
+- **`"default"` (default):** PawPrint Default.
+- **`"light"`:** PawPrint Light, for audio that needs to be high-fidelity.
+
+Set it on the watermark action, `["watermark", {"wm_strength": "light"}]`, or pass `wm_strength=` to `bind_watermark()` (`POST /bind/watermark`) or `watermark_media()`. In Local mode, `wm_strength` requires `trufo-provenance` 2.4.3 or later.
+
+Based on internal benchmarks, PawPrint Light rarely exceeds our audio-JND threshold, at the cost of slightly lower recovery.
+
+| Audio watermark | Cells above JND | Recovery (pristine) | Recovery (attacked) |
+| --- | --- | --- | --- |
+| Perth (0-bit) | 0.33% | 78.2% | 53.8% |
+| PawPrint Light | 1.04% | 91.8% | 45.9% |
+| SilentCipher | 4.25% | 82.7% | 26.2% |
+| PawPrint Default | 4.38% | 99.9% | 56.7% |
+| audiowmark | 7.16% | 62.7% | 26.8% |
+| AudioSeal | 14.89% | 83.8% | 40.4% |
+| WavMark | 16.13% | 82.8% | 43.3% |
+
 ### Integrated signing examples
 
 ```python

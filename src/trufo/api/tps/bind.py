@@ -57,7 +57,12 @@ from trufo.api.tps.tasks import (
     wait_for_task,
 )
 from trufo.c2pa.ai_system import AIInvolvement
-from trufo.c2pa.watermark import WatermarkIDAllocationMode, WatermarkMode, WatermarkSettings
+from trufo.c2pa.watermark import (
+    WatermarkIDAllocationMode,
+    WatermarkMode,
+    WatermarkSettings,
+    WatermarkStrength,
+)
 from trufo.util.deprecation import deprecated_aliases
 from trufo.util.warnings import emit_server_warnings
 
@@ -136,6 +141,13 @@ def _allocation_fields(
     return fields
 
 
+def _strength_field(wm_strength: WatermarkStrength | str | None) -> dict:
+    """Validate the watermark strength and return it, when set, as a ``wm_strength`` key."""
+    if wm_strength is None:
+        return {}
+    return {"wm_strength": WatermarkStrength.validate(wm_strength).value}
+
+
 def bind_watermark(
     api_key: str,
     media_bytes: bytes,
@@ -144,6 +156,7 @@ def bind_watermark(
     ai_system_id: str | None = None,
     ai_involvement: AIInvolvement | str | None = None,
     mode: str | None = None,
+    wm_strength: WatermarkStrength | str | None = None,
     execution_mode: ExecutionMode = ExecutionMode.REQUEST,
     mime_type: str | None = None,
     wait_seconds: float = 600,
@@ -161,6 +174,7 @@ def bind_watermark(
         mode: Deprecated: use ``wid_allocation_mode`` (``"per_embed"`` replaces
             ``"provenance"``). ``"compliance"`` is unsupported and raises
             NotImplementedError before sending a request.
+        wm_strength: ``"default"`` (default when omitted) or ``"light"``.
         execution_mode: REQUEST (default) or explicit TASK; no automatic fallback.
         mime_type: Required for TASK bytes uploaded to S3.
         wait_seconds: Local TASK waiting budget (default 600), not the server
@@ -174,8 +188,8 @@ def bind_watermark(
         for :func:`bind_commit`.
 
     Raises:
-        ValueError: On invalid or conflicting modes, invalid AI involvement,
-            execution settings, or missing MIME type.
+        ValueError: On invalid or conflicting modes, invalid AI involvement or
+            watermark strength, execution settings, or missing MIME type.
         NotImplementedError: For ``"per_asset"`` allocation or ``"compliance"`` mode.
         requests.HTTPError: If the API returns a non-2xx response.
     """
@@ -185,6 +199,7 @@ def bind_watermark(
         ai_involvement=ai_involvement,
         mode=mode,
     )
+    strength = _strength_field(wm_strength)
     if ExecutionMode.validate(execution_mode) == ExecutionMode.TASK:
         if wait_seconds <= 0:
             raise ValueError("Wait duration must be positive.")
@@ -196,6 +211,7 @@ def bind_watermark(
             ai_system_id=ai_system_id,
             ai_involvement=ai_involvement,
             mode=mode,
+            wm_strength=wm_strength,
             trufo_api_url=trufo_api_url,
         )
         task = wait_for_task(
@@ -205,6 +221,7 @@ def bind_watermark(
     body: dict = {
         "media_input": base64.b64encode(media_bytes).decode(),
         **allocation,
+        **strength,
     }
     payload = _post(api_key, trufo_api_url + TPS_BIND_WATERMARK_PATH, body)
     emit_server_warnings(payload)
@@ -223,6 +240,7 @@ def submit_bind_watermark(
     ai_system_id: str | None = None,
     ai_involvement: AIInvolvement | str | None = None,
     mode: str | None = None,
+    wm_strength: WatermarkStrength | str | None = None,
     trufo_api_url: str = TRUFO_API_URL,
 ) -> TaskReceipt:
     """Submit a Trufo upload reference for watermarking without waiting.
@@ -238,6 +256,7 @@ def submit_bind_watermark(
             ai_involvement=ai_involvement,
             mode=mode,
         ),
+        **_strength_field(wm_strength),
     }
     return _submit_task(api_key, TPS_BIND_WATERMARK_PATH, body, trufo_api_url=trufo_api_url)
 
@@ -294,6 +313,7 @@ def watermark_media(
     wid_package: dict,
     *,
     watermark_settings: WatermarkSettings | None = None,
+    wm_strength: WatermarkStrength | str | None = None,
 ) -> bytes:
     """lpls step 2: embed a reserved watermark ID with the local Trufo engine.
 
@@ -302,6 +322,7 @@ def watermark_media(
         wid_package: ``BindReserveResult.wid_package`` (or the ``wid_package``
             of a Trufo API response).
         watermark_settings: Optional local embedding profile.
+        wm_strength: ``"default"`` (default when omitted) or ``"light"``.
 
     Returns:
         The watermarked media bytes, in the input's format.
@@ -309,16 +330,17 @@ def watermark_media(
     Raises:
         ImportError: If the engine (``trufo[local-full]``) is not installed.
         TypeError: If watermark_settings is not WatermarkSettings or None.
+        ValueError: On invalid watermark strength.
     """
     if watermark_settings is not None and not isinstance(watermark_settings, WatermarkSettings):
         raise TypeError("watermark_settings must be WatermarkSettings or None.")
+    options = _strength_field(wm_strength)
     try:
         from tfprov.util import pawprint_import
     except ImportError as exc:
         raise ImportError(_ENGINE_HINT) from exc
-    options = {}
     if watermark_settings is not None:
-        options = {"mode": watermark_settings.profile.value}
+        options["mode"] = watermark_settings.profile.value
     package = pawprint_import.WatermarkIdPackage(**wid_package)
     return pawprint_import.embed(media_bytes, package, **options)
 
@@ -390,6 +412,7 @@ def bind_watermark_test(
     ai_system_id: str | None = None,
     ai_involvement: AIInvolvement | str | None = None,
     mode: str | None = None,
+    wm_strength: WatermarkStrength | str | None = None,
     execution_mode: ExecutionMode = ExecutionMode.REQUEST,
     trufo_api_url: str = TRUFO_API_URL_TEST,
 ) -> BindWatermarkResult:
@@ -402,6 +425,7 @@ def bind_watermark_test(
         ai_system_id=ai_system_id,
         ai_involvement=ai_involvement,
         mode=mode,
+        wm_strength=wm_strength,
         trufo_api_url=trufo_api_url,
     )
 

@@ -34,6 +34,7 @@ Embed a Trufo watermark when **you** sign the C2PA manifest with your own certif
 | `wid_allocation_mode` | string | No | `"per_embed"` (default) or `"per_ai_system"` (`"per_asset"` → `501`) |
 | `ai_system_id` | string | With `per_ai_system` | Registered AI system ID |
 | `ai_involvement` | string | With `per_ai_system` | `"ai_generated"` or `"ai_modified"` |
+| `wm_strength` | string | No | `"default"` (default) or `"light"`; see [`wm_strength`](../topics/watermarking.md#wm_strength) |
 
 **`REQUEST` Response (200):** `{"media_output": "<b64>", "wid": "v1....", "cid": "...", "warnings": []}`.  
 **`TASK` Response (202):** Standard task acceptance; poll `GET /tasks/{task_id}` (see [Signing API — Tasks](signing-api.md#get-taskstask_id)).

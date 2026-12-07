@@ -34,6 +34,7 @@ from trufo.c2pa import (
     WatermarkMode,
     WatermarkProfile,
     WatermarkSettings,
+    WatermarkStrength,
 )
 from trufo.crypt.algorithms import ALG_TO_CURVE, ALG_TO_HASH, LeafType, SigningAlgorithm
 from trufo.util.credentials import TrufoAPIKey
@@ -184,6 +185,7 @@ _WIRE_ENUMS = {
             ThumbnailPolicy: "AUTO NONE AUTO_NO_INGREDIENT",
             ThumbnailSize: "MEDIUM HIGH",
             WatermarkProfile: "DEFAULT FAST",
+            WatermarkStrength: "DEFAULT LIGHT",
             ExecutionMode: "REQUEST TASK STREAM",
             TaskType: "C2PA_SIGN WATERMARK",
             TaskStatus: "QUEUED RUNNING SUCCEEDED FAILED EXPIRED",

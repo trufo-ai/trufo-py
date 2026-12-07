@@ -23,7 +23,7 @@ class WatermarkSettings:
     currently interpolates four-frame residual anchors in video containers,
     trading robustness for CPU throughput. CUDA is selected automatically when
     available; fast video uses FP32 anchors and is not recommended on GPU.
-    Audio uses its ordinary encoder in both profiles.
+    Audio uses the same encoder in both profiles.
     These settings do not request watermarking or enter the C2PA manifest.
     """
 
@@ -73,6 +73,29 @@ class WatermarkIDAllocationMode(str, Enum):
         if selected == WatermarkIDAllocationMode.PER_ASSET:
             raise NotImplementedError("Per-asset watermark ID allocation is not supported.")
         return selected
+
+
+class WatermarkStrength(str, Enum):
+    """Strength of the embedded watermark.
+
+    A watermark action's ``wm_strength`` selects it. A bare watermark action
+    defaults to ``DEFAULT``.
+    """
+
+    DEFAULT = "default"
+    # a lower-distortion audio mark, for audio where fidelity is important;
+    # images and video frames are marked as with DEFAULT
+    LIGHT = "light"
+
+    @staticmethod
+    def validate(strength: str) -> "WatermarkStrength":
+        try:
+            return WatermarkStrength(strength)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "InvalidWmStrength: The watermark 'wm_strength' parameter must be "
+                "'default' or 'light'."
+            ) from exc
 
 
 # TODO(sunset-2027-01-31): WatermarkMode and the watermark 'mode' parameter go;
