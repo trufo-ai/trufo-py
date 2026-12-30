@@ -41,7 +41,7 @@ The shared endpoint is `https://tsa.trufo.ai/`. For high sustained throughput or
 
 ### Send requests
 
-`POST` a DER `TimeStampReq` to `https://tsa.trufo.ai/` with `Content-Type: application/timestamp-query` and `X-API-Key: tsa:<key>` (the full key, including the `tsa:` prefix). The unauthenticated `GET /policy` returns the policy OID and accepted digests. Limits and error codes are in [Timestamp Authority (RFC 3161)](../reference/certificates-api.md#timestamp-authority-rfc-3161).
+`POST` a DER `TimeStampReq` to `https://tsa.trufo.ai/` with `Content-Type: application/timestamp-query` and `X-API-Key: tsa:<key>` (the full key, including the `tsa:` prefix). TLS 1.3 or later is required. The unauthenticated `GET /policy` returns the policy OID and accepted digests. Limits and error codes are in [Timestamp Authority (RFC 3161)](../reference/certificates-api.md#timestamp-authority-rfc-3161).
 
 ### Wire it into your signer
 
@@ -52,6 +52,7 @@ The shared endpoint is `https://tsa.trufo.ai/`. For high sustained throughput or
 location /tsa/ {
     proxy_pass https://tsa.trufo.ai/;
     proxy_ssl_server_name on;  # sends SNI for tsa.trufo.ai
+    proxy_ssl_protocols TLSv1.3;
     proxy_set_header X-API-Key "<YOUR_TSA_API_KEY>";
 }
 ```

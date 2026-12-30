@@ -63,6 +63,7 @@ Proxy through a private internal reverse proxy that injects `X-API-Key` (never e
 location /tsa/ {
     proxy_pass https://tsa.trufo.ai/;
     proxy_ssl_server_name on;  # send SNI for tsa.trufo.ai; without it the TLS handshake fails
+    proxy_ssl_protocols TLSv1.3;
     proxy_set_header X-API-Key "<YOUR_TSA_API_KEY>";
 }
 ```

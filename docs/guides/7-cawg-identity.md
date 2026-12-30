@@ -84,7 +84,7 @@ See [CAWG Identity and Metadata](../topics/cawg-identity.md) and [cawg_identity.
 
 ## 4. In-House Signer Route
 
-`cawg-interim` is an organization-scoped leaf type (maximum validity 366 days, EC P-256 or P-384 keys) that chains through `https://ca.trufo.ai/temp-cawg-ca.crt` to `https://ca.trufo.ai/root-ca.crt`, with OCSP at `https://ocsp.trufo.ai/cawg`, and needs no Product Validation (PV) or instance. Your outer C2PA claim still needs a C2PA Claim Signing certificate from [5. C2PA Certificates](5-c2pa-certificates.md) or another C2PA CA; see [Certificate Types and Accepted Keys](../reference/certificates-api.md#certificate-types-and-accepted-keys).
+We recommend **EC P-384** for new CAWG signing certificates and renewals. EC P-256 is also supported. The `cawg-interim` certificate belongs to your organization and is valid for up to 366 days. Enrollment requires no Product Validation (PV) or instance. The certificate chains through `https://ca.trufo.ai/temp-cawg-ca.crt` to `https://ca.trufo.ai/root-ca.crt`, with OCSP at `https://ocsp.trufo.ai/cawg`. Your outer C2PA claim still needs a C2PA Claim Signing certificate from [5. C2PA Certificates](5-c2pa-certificates.md) or another C2PA CA. See [Certificate Types and Accepted Keys](../reference/certificates-api.md#certificate-types-and-accepted-keys).
 
 ### Test with a dummy certificate
 
@@ -96,7 +96,7 @@ from pathlib import Path
 from trufo import generate_keypair, request_cawg_dummy_cert
 from trufo.crypt.algorithms import SigningAlgorithm
 
-cawg_priv_pem, _ = generate_keypair(SigningAlgorithm.ES256)
+cawg_priv_pem, _ = generate_keypair(SigningAlgorithm.ES384)
 
 cawg_chain_pem = request_cawg_dummy_cert(
     org_name="Example Corp",
@@ -124,7 +124,7 @@ from trufo.util.credentials import load_session
 session = load_session()  # saved by `trufo login`
 
 # or an AWSKMSPrivateKey / GCPKMSPrivateKey from trufo.crypt.kms
-cawg_key, _ = generate_keypair(SigningAlgorithm.ES256)
+cawg_key, _ = generate_keypair(SigningAlgorithm.ES384)
 
 cawg_chain_pem = request_cawg_interim_cert(session, cawg_key, validity_days=366)
 Path("cawg_chain.pem").write_bytes(cawg_chain_pem)

@@ -88,7 +88,7 @@ In raw REST or `trufo-local` Docker integrations, inspect the `warnings` array o
 
 ## Retryability and Idempotency
 
-**Failed requests do not bill** — with one exception: `POST /content/recover` still bills `input_bytes` on `400 UndecodableMedia`. However, if a client times out *after* the server completes a non-idempotent call, retrying creates a second charge or record.
+**Failed requests do not bill.** However, if a client times out *after* the server completes a non-idempotent call, retrying creates a second charge or record.
 
 | Route / Operation | Safe to retry? | Notes |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ In raw REST or `trufo-local` Docker integrations, inspect the `warnings` array o
 | **`POST /c2pa/sign` (Cloud or Local)** | **No** | Not deduplicated — retrying after a lost response bills a second sign. Use generous HTTP timeouts (and `TASK` mode for large files) |
 | **`POST /bind/watermark`** | **No** | Allocates a new `wid` and bills per completion |
 | **`POST /bind/reserve`** | **No** | Allocates a new reservation against the 10,000 live `per_embed` cap (`429 ReservationLimitExceeded`) |
-| **`POST /content/recover`** | **Careful** | Read-only, but each call bills `input_bytes` (including `400 UndecodableMedia`) |
+| **`POST /content/recover`** | **Careful** | Read-only, but each completed call bills `input_bytes` |
 | **`POST /account/refresh`** | **No** | Refresh tokens are **single-use** and rotate on every call; concurrent refreshes with the same token invalidate each other |
 
 ### Retry policy by HTTP status
@@ -136,7 +136,7 @@ In raw REST or `trufo-local` Docker integrations, inspect the `warnings` array o
 | `400` | `UnsupportedSDKVersion` | Local engine/SDK too old; upgrade `trufo-provenance` or `ghcr.io/trufo-ai/trufo-local:2.4` |
 | `401` | `TokenExpired` | Access token (~2h lifetime) expired; refresh via `/account/refresh` or `TrufoSession` |
 | `403` | `APIKeyScopeNotAllowed` | Wrong API key scope for the endpoint (see [Platform API](../reference/platform-api.md#api-keys)) |
-| `403` | `MissingOrganizationValidation` / `OVNotActive` | Organization Validation not active yet; complete OV in [app.trufo.ai](https://app.trufo.ai) or test on `test.api.trufo.ai` |
+| `403` | `MissingOrganizationValidation` / `OVNotActive: ...` | Organization Validation not active yet; complete OV in [app.trufo.ai](https://app.trufo.ai) or test on `test.api.trufo.ai` |
 | `403` | `NoEligiblePlan` | Missing required subscription plan (e.g., C2PA Signing, Watermark API, `c2pa_custom_domain`, or CAWG Organization Certificate) |
 | `403` | `C2PACreatedUserAssertionsNotAuthorized` | Used `creation`, `parentOf`, `action_history`, or `placement="created"` without an approved `branded_gp_id` |
 | `403` | `InvalidC2PACustomDomain` | Custom assertion label, redaction reason, or custom action does not match an active Domain Validation record (`/domain/dv/*`) |

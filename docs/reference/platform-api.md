@@ -102,7 +102,7 @@ API keys are created and revoked by an MFA-verified owner or admin in [Organizat
 | `content-recover-test` | `/content/recover` on `test.api.trufo.ai` | — |
 | `content-recover-prod` | `/content/recover` on production hosts | C2PA Signing or Watermark API plan |
 | `tsa` | RFC 3161 timestamping on `tsa.trufo.ai` (or dedicated TSA host) | C2PA TSA plan |
-| `gproduct-admin` | `/gproduct/list`, `/gproduct/info`, `/gproduct/instance/*`, `/gproduct/instance/credential/*`, `/gproduct/pv/status`, `/gproduct/bpv/status`, `/org/ov/status` (the status endpoints on production hosts only) | — |
+| `gproduct-admin` | `/gproduct/list`, `/gproduct/info`, `/gproduct/aws-key-policy`, `/gproduct/instance/*`, `/gproduct/instance/credential/*`, `/gproduct/pv/status`, `/gproduct/bpv/status`, `/org/ov/status` (the status endpoints on production hosts only) | — |
 | `sdk-download` | Downloading local engine wheels from `packages.trufo.ai` (Python SDK extras and Docker image) | C2PA Signing or Watermark API plan (or test SDK access from support@trufo.ai) + Trufo Library License |
 
 ---

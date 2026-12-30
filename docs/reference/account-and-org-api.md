@@ -107,9 +107,10 @@ API keys belong to a working organization (standalone or sub-organization; `403 
 In an organization group, billing is owned by the management organization (`403 BillingOrgRequired` on sub-organization billing mutations). Every sub-organization has the access granted by the management organization's active plans, so one subscription covers the whole group; if a management-organization plan ends, it ends for every sub-organization. Sub-organizations can still view plans, pricing, and their own usage.
 
 Product identifiers (`tp`) accepted by pricing and subscription endpoints:
-`c2pa_signing_api`, `c2pa_signing_api_branded`, `watermark_api`, `c2pa_custom_domain`, `c2pa_cert_lv1_backend`, `c2pa_cert_lv1_distributed`, `c2pa_cert_lv1_edge`, `c2pa_tsa_api`, `cawg_cert_organization`.
+`c2pa_signing_api`, `c2pa_signing_api_branded`, `watermark_api`, `c2pa_custom_domain`, `c2pa_cert_lv1_backend`, `c2pa_cert_lv1_distributed`, `c2pa_cert_lv1_edge`, `c2pa_cert_lv2`, `c2pa_tsa_api`, `cawg_cert_organization`.
 
-- `c2pa_cert_lv1_{backend,distributed,edge}`: Assurance Level 1 Generator Product certificates by where signing runs: `backend` (entirely on your backend servers), `distributed` (split between edge devices and a central signing backend), and `edge` (directly on conformant cameras or other edge devices). Assurance Level 2 (`c2pa-l2`) is enabled per product via [support@trufo.ai](mailto:support@trufo.ai). See [Certificates](../topics/certificates.md).
+- `c2pa_cert_lv1_{backend,distributed,edge}`: Assurance Level 1 Generator Product certificates by where signing runs: `backend` (entirely on your backend servers), `distributed` (split between edge devices and a central signing backend), and `edge` (directly on conformant cameras or other edge devices). See [Certificates](../topics/certificates.md).
+- `c2pa_cert_lv2`: Assurance Level 2 Generator Product certificates. See [Assurance Level 2](../guides/5-c2pa-certificates.md#5-assurance-level-2).
 - `c2pa_custom_domain`: Domain Validation (`/domain/dv/*`), required for custom reverse-DNS assertion labels and custom redaction reasons.
 
 ### Read endpoints
@@ -132,7 +133,7 @@ Product identifiers (`tp`) accepted by pricing and subscription endpoints:
 | `POST /billing/account/setup` | MFA, owner/admin | `{"oid": "...", "success_url": "...", "cancel_url": "..."}` | Hosted checkout URL to attach a payment method |
 | `POST /billing/account/update` | MFA, owner/admin | `{"oid": "...", "billing_email"?: "...", "billing_address"?: {"line1"?: "...", "line2"?: "...", "city"?: "...", "state"?: "...", "postal_code"?: "...", "country"?: "..."}}` | Updated billing contact/address |
 | `POST /billing/portal` | MFA, owner/admin | `{"oid": "...", "return_url": "..."}` | Hosted billing portal URL |
-| `POST /billing/checkout` | Owner/admin | `{"oid": "...", "tp": "<tp>", "plan_id"?: "...", "success_url": "...", "cancel_url": "..."}` | Hosted checkout URL (card) or enrolled subscription status |
+| `POST /billing/checkout` | Owner/admin | `{"oid": "...", "tp": "<tp>", "plan_id"?: "...", "success_url": "...", "cancel_url": "..."}` | Hosted checkout URL (card) or enrolled subscription status. `403 AgreementNotAccepted` if the organization has not accepted an agreement the product needs |
 | `POST /billing/cancel-tp` | MFA, owner/admin | `{"oid": "...", "tp": "<tp>"}` | Scheduled cancellation details for the product |
 | `POST /billing/un-cancel-tp` | MFA, owner/admin | `{"oid": "...", "tp": "<tp>"}` | Restored subscription status |
 

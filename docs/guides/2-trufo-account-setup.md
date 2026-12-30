@@ -64,12 +64,11 @@ Add a payment method or credits in the dashboard, then subscribe to the plans yo
 | `watermark_api` | Standalone watermark binding and recovery (`watermark-prod`, `content-recover-prod`) |
 | `c2pa_custom_domain` | Domain Validation for custom assertion labels, redaction reasons, and action names |
 | `c2pa_cert_lv1_backend`, `c2pa_cert_lv1_distributed`, `c2pa_cert_lv1_edge` | Assurance Level 1 certificates for an in-house Generator Product, by where signing runs (see [5. C2PA Certificates](5-c2pa-certificates.md)) |
+| `c2pa_cert_lv2` | Assurance Level 2 certificates for an in-house Generator Product (see [Assurance Level 2](5-c2pa-certificates.md#5-assurance-level-2)) |
 | `c2pa_tsa_api` | RFC 3161 timestamping (`tsa` key; see [6. Timestamps and OCSP](6-timestamps-and-ocsp.md)) |
 | `cawg_cert_organization` | Your organization's CAWG certificate, for `cawg.identity` assertions in Managed Signing or in an in-house signer (see [7. CAWG Identity](7-cawg-identity.md)) |
 
 An organization can hold at most one of `c2pa_signing_api`, `c2pa_signing_api_branded`, and `watermark_api`; self-serve checkout of a second returns `409`. To switch between them, contact [support@trufo.ai](mailto:support@trufo.ai).
-
-Assurance Level 2 certificates (`c2pa-l2`) are enabled per product through [support@trufo.ai](mailto:support@trufo.ai).
 
 Subscriptions, usage, and credit balance can be read with `POST /billing/subscriptions`, `POST /billing/usage`, and `POST /billing/credits/balance`. See [Billing, Plans, and Usage](../reference/account-and-org-api.md#billing-plans-and-usage).
 

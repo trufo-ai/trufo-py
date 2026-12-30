@@ -145,7 +145,7 @@ marked_bytes = watermark_media(
 
 ## Licenses
 
-`trufo` is Apache-2.0. The local engine packages (`trufo-provenance`, `trufo-avio`, `trufo-pawprint`) are licensed under the [Trufo Library License](https://trufo.ai/legal/trufo_library_license/v_1_1_0.html).
+`trufo` is Apache-2.0. The local engine packages (`trufo-provenance`, `trufo-avio`, `trufo-pawprint`) are licensed under the [Trufo Library License](https://trufo.ai/legal/trufo_library_license/current.pdf).
 
 ## Reference
 

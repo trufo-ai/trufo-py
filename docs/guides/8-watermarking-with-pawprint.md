@@ -165,7 +165,7 @@ if result.detected and result.manifest_bytes:
 For production, swap to `TrufoAPIKey.CONTENT_RECOVER_PROD` and omit `trufo_api_url` (`recover_content()` defaults to `https://api.trufo.ai`).
 
 - Media is sent inline as base64; there is no `TASK` mode or S3 upload for recovery. For long videos, recover from a shorter representative clip.
-- Production calls bill the input bytes even when the call fails with `400 UndecodableMedia`, plus any returned manifest bytes.
+- Production calls bill the input bytes, plus any returned manifest bytes. A call that fails with `400 UndecodableMedia` is not billed.
 - `detected=True` with no `manifest_bytes` is expected for `per_ai_system` marks (read `result.ai_system` and `result.ai_involvement`), and for another organization's inactive or uncommitted `per_embed` records.
 
 ### Verify a recovered manifest

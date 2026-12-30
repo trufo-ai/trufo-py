@@ -89,6 +89,7 @@ For all API key scopes, regions, and environment variables, see [Setup and Crede
 | [Ingredients and Redaction](docs/topics/ingredients-and-redaction.md) | Declaring source assets, action histories, redacting assertions |
 | [Watermarking and Recovery](docs/topics/watermarking.md) | Integrated watermarking, standalone `/bind/*`, recovery, content records |
 | [Certificates](docs/topics/certificates.md) | Dummy certs, test flow, production EST enrollment (`c2pa-l1` / `c2pa-l2`), KMS, rotation, revocation |
+| [Assurance Level 2 Evidence](docs/topics/level-2-evidence.md) | Hardware-backed keys and attestation evidence for `c2pa-l2` on AWS, Google, and Android |
 | [Timestamping and OCSP](docs/topics/timestamping.md) | RFC 3161 timestamping (`tsa.trufo.ai`), OCSP stapling (`ocsp.trufo.ai`), `c2pa-rs` & OpenSSL wiring |
 | [Verification](docs/topics/verification.md) | Verifying signed assets and recovered manifests in local & CI pipelines |
 | [Error Handling, Warnings, and Retries](docs/topics/error-handling.md) | Exceptions, `TrufoServerWarning`, retry/idempotency rules, async task recovery |

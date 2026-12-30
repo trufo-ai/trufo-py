@@ -8,13 +8,13 @@ Enroll C2PA Claim Signing certificates from Trufo Certificate Authority (TCA), r
 
 ## Dummy Certificate (Conformance Applications)
 
-Obtain a structurally valid test certificate carrying your company and app name — no Trufo account, validation, or plan required. Dummy certificates are enrolled on `https://ca.trufo.ai` under the dummy leaf types (not on `test.ca.trufo.ai`, which serves Test Flow `c2pa-l1` only), chain to **TCA Test Root CA** (not trusted by public validators; downloadable at `https://test.ca.trufo.ai/root-ca.crt` for local verification), and are not listed, revocable, or covered by OCSP.
+Obtain a structurally valid test certificate carrying your company and app name — no Trufo account, validation, or plan required. Dummy certificates are enrolled on `https://ca.trufo.ai` under the dummy leaf types (not on `test.ca.trufo.ai`, which serves the Test Flow), chain to **TCA Test Root CA** (not trusted by public validators; downloadable at `https://test.ca.trufo.ai/root-ca.crt` for local verification), and are not listed, revocable, or covered by OCSP.
 
 ```python
 from trufo import generate_keypair, request_c2pa_dummy_cert
 from trufo.crypt.algorithms import SigningAlgorithm
 
-private_pem, _ = generate_keypair(SigningAlgorithm.ES256)
+private_pem, _ = generate_keypair(SigningAlgorithm.ES384)
 
 cert_chain_pem = request_c2pa_dummy_cert(
     org_name="Example Corp",
@@ -61,7 +61,7 @@ gpic_id = register_credential(
     public_key_pem=instance_pub_pem.decode(),
 )
 
-leaf_priv_pem, _ = generate_keypair(SigningAlgorithm.ES256)
+leaf_priv_pem, _ = generate_keypair(SigningAlgorithm.ES384)
 cert_chain_pem = request_c2pa_cert_test(
     gpi_id=gpi_id,
     gpic_id=gpic_id,
@@ -70,7 +70,7 @@ cert_chain_pem = request_c2pa_cert_test(
 )
 ```
 
-- **`c2pa-l1` only:** Test Flow enrolls `c2pa-l1` certificates; `c2pa-l2` is not available on the test CA.
+- **`c2pa-l2`:** create the test product at [app.trufo.ai/tca/certs/c2pa-l2](https://app.trufo.ai/tca/certs/c2pa-l2) ([Assurance Level 2](../guides/5-c2pa-certificates.md#5-assurance-level-2)).
 - **Sign-in for non-Python callers:** `test.api.trufo.ai` has no sign-in or token-refresh routes. Run device authorization (`/account/device/*`) and token refresh (`/account/refresh`) against `https://api.trufo.ai`, then send the resulting access token to `https://test.api.trufo.ai`. `TrufoSession(base_api_url=TRUFO_API_URL_TEST)` does this routing automatically.
 
 Nothing from the Test Flow carries over to production.
@@ -81,7 +81,7 @@ Nothing from the Test Flow carries over to production.
 
 Prerequisites in [app.trufo.ai](https://app.trufo.ai): approved **Organization Validation (OV)**, approved **Product Validation (PV)** (yielding `gp_id`), and an active C2PA Certificate subscription.
 
-The C2PA Certificate plan is purchased per generator product, for one of three implementation types (the PV `implementation` field). Each type issues `c2pa-l1` certificates, and PV asks you to attest to the matching signing architecture:
+The C2PA Certificate plan is purchased per generator product. At Assurance Level 1 it is for one of three implementation types (the PV `implementation` field), and PV asks you to attest to the matching signing architecture:
 
 | Plan | `implementation` | Where C2PA claim signing happens |
 | --- | --- | --- |
@@ -89,12 +89,14 @@ The C2PA Certificate plan is purchased per generator product, for one of three i
 | `c2pa_cert_lv1_distributed` | `distributed` | Split between edge devices (for example, cameras) and a central signing backend; every input passed between the two must be cryptographically authenticated, and each edge subsystem uses its own credentials. |
 | `c2pa_cert_lv1_edge` | `edge` | Directly on conformant cameras or other edge devices. |
 
+At Assurance Level 2 the plan is `c2pa_cert_lv2`.
+
 *(Organizations that sign `cawg.identity` assertions with their own key, rather than letting Trufo sign them, enroll an organization-level CAWG interim certificate with `request_cawg_interim_cert(session, private_key_signer)` — requires approved OV and an active `cawg_cert_organization` subscription. See [CAWG Identity](cawg-identity.md).)*
 
 ### Assurance levels (`c2pa-l1` and `c2pa-l2`)
 
 - **`LeafType.C2PA_L1` (`c2pa-l1`):** C2PA Assurance Level 1, max **366 days** validity.
-- **`LeafType.C2PA_L2` (`c2pa-l2`):** C2PA Assurance Level 2 (hardware-backed keys / HSM / FIPS-validated boundary), max **90 days** validity. Contact [support@trufo.ai](mailto:support@trufo.ai) to enable `c2pa-l2` on your product.
+- **`LeafType.C2PA_L2` (`c2pa-l2`):** C2PA Assurance Level 2 (hardware-backed keys, with attestation evidence in each request), max **90 days** validity, by direct API calls ([sample code](level-2-evidence.md)). See [Assurance Level 2](../guides/5-c2pa-certificates.md#5-assurance-level-2).
 
 ### 1. Create an instance and register a KMS-backed credential
 
@@ -137,7 +139,7 @@ gpic_id = register_credential(
 
 ### 2. Enroll a leaf certificate (repeat each renewal cycle)
 
-Always generate a **fresh EC P-256** (recommended; P-384 also accepted) leaf key per enrollment — reusing a public key fails with `409 PublicKeyAlreadyUsed`. The subject DN (`O`, `C`, `CN`, `OU`) comes from your OV and PV records.
+Generate a fresh leaf key for every enrollment. We recommend **EC P-384** for new certificates and renewals. EC P-256 is also supported. Reusing a public key returns `409 PublicKeyAlreadyUsed`. The subject DN (`O`, `C`, `CN`, `OU`) comes from your OV and PV records.
 
 ```python
 from trufo import request_c2pa_cert
@@ -149,7 +151,7 @@ cert_chain_pem = request_c2pa_cert(
     gpic_id=gpic_id,
     instance_key_pem=instance_key,
     private_key_signer=leaf_key,
-    leaf_type=LeafType.C2PA_L1,  # max 366 days (LeafType.C2PA_L2: max 90 days)
+    leaf_type=LeafType.C2PA_L1,
     validity_days=366,
 )
 ```

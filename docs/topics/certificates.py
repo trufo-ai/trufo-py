@@ -28,7 +28,7 @@ OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 from trufo import request_c2pa_dummy_cert
 
-private_pem, _ = generate_keypair(SigningAlgorithm.ES256)
+private_pem, _ = generate_keypair(SigningAlgorithm.ES384)
 
 cert_chain_pem = request_c2pa_dummy_cert(
     org_name="My Company",
@@ -76,7 +76,7 @@ print(f"Dummy certificate saved to {OUT_DIR}/")
 # from trufo.crypt.tca_certs import LeafType
 # from trufo import request_c2pa_cert
 #
-# leaf_private_pem, _ = generate_keypair(SigningAlgorithm.ES256)
+# leaf_private_pem, _ = generate_keypair(SigningAlgorithm.ES384)
 #
 # cert_chain_pem = request_c2pa_cert(
 #     gpi_id=gpi_id,
