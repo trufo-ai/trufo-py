@@ -16,7 +16,7 @@ Nothing from the dummy or Test Flow tracks carries over to production.
 
 ## 1. Get a Dummy Certificate for Conformance Testing
 
-No account is required. Dummy certificates use `c2pa-l1-test`, the Assurance Level 1 dummy leaf type, and are enrolled on `https://ca.trufo.ai` (not `test.ca.trufo.ai`, which serves Test Flow `c2pa-l1` only).
+No account is required. Dummy certificates use `c2pa-l1-test`, the Assurance Level 1 dummy leaf type, and are enrolled on `https://ca.trufo.ai` (not `test.ca.trufo.ai`, which serves the Test Flow).
 
 ```python
 from pathlib import Path
@@ -24,7 +24,7 @@ from pathlib import Path
 from trufo import generate_keypair, request_c2pa_dummy_cert
 from trufo.crypt.algorithms import SigningAlgorithm
 
-leaf_priv_pem, _ = generate_keypair(SigningAlgorithm.ES256)
+leaf_priv_pem, _ = generate_keypair(SigningAlgorithm.ES384)
 
 cert_chain_pem = request_c2pa_dummy_cert(
     org_name="Example Corp",
@@ -60,7 +60,7 @@ Product (gp_...)                     Approved via PV (or created in Test view)
 
 **Lifecycle:** enroll leaf → staple OCSP → rotate at 60–75% of lifetime with a fresh leaf key → revoke old leaf (`superseded`). The **instance key** authenticates your enrollment service to the Registration Authority (`POST /ra/c2pa/csr-jwt`, via a signed `client_assertion` JWS) to mint a 300-second CSR JWT; the **leaf key** signs the PKCS#10 CSR submitted to EST and signs your C2PA manifests.
 
-Test Flow runs on `test.api.trufo.ai`, `test.ca.trufo.ai`, `test.ocsp.trufo.ai`, and `test.tsa.trufo.ai`. It skips OV, PV, and plan checks, and issues `c2pa-l1` certificates only.
+Test Flow runs on `test.api.trufo.ai`, `test.ca.trufo.ai`, `test.ocsp.trufo.ai`, and `test.tsa.trufo.ai`. It skips OV, PV, and plan checks. The steps below are for `c2pa-l1`; for `c2pa-l2`, see [Assurance Level 2](#5-assurance-level-2).
 
 ### Prerequisites
 
@@ -96,7 +96,7 @@ Non-Python callers sign in and refresh tokens on `https://api.trufo.ai`, then se
        public_key_pem=instance_pub_pem.decode(),
    )
 
-   leaf_priv_pem, _ = generate_keypair(SigningAlgorithm.ES256)
+   leaf_priv_pem, _ = generate_keypair(SigningAlgorithm.ES384)
    cert_chain_pem = request_c2pa_cert_test(
        gpi_id=gpi_id,
        gpic_id=gpic_id,
@@ -122,8 +122,8 @@ Non-Python callers sign in and refresh tokens on `https://api.trufo.ai`, then se
 
 1. **Organization Validation (OV):** submit and get approval ([2. Trufo Account Setup](2-trufo-account-setup.md)).
 2. **C2PA Conformance:** complete the [C2PA Conformance Program](https://c2pa.org/conformance/) to obtain your product's C2PA conformance `record_id`.
-3. **Plan:** subscribe to the Assurance Level 1 plan for where claim signing runs — `c2pa_cert_lv1_backend`, `c2pa_cert_lv1_distributed`, or `c2pa_cert_lv1_edge`, which matches the PV `implementation` field ([2. Trufo Account Setup](2-trufo-account-setup.md#4-add-billing-and-plans), [Certificates](../topics/certificates.md#production-certificate-enrollment)). For Assurance Level 2 (`c2pa-l2`, hardware-backed keys), contact [support@trufo.ai](mailto:support@trufo.ai).
-4. **Product Validation (PV):** submitting PV requires one of the plans above; approval requires active OV. Each organization has one PV draft that an owner or admin can prepare via API before submitting in [app.trufo.ai](https://app.trufo.ai):
+3. **Plan:** subscribe to the Assurance Level 1 plan for where claim signing runs — `c2pa_cert_lv1_backend`, `c2pa_cert_lv1_distributed`, or `c2pa_cert_lv1_edge`, which matches the PV `implementation` field ([2. Trufo Account Setup](2-trufo-account-setup.md#4-add-billing-and-plans), [Certificates](../topics/certificates.md#production-certificate-enrollment)). For Assurance Level 2 the plan is `c2pa_cert_lv2`.
+4. **Product Validation (PV):** submitting PV requires one of the plans above; approval requires active OV. Each organization has one PV draft per assurance level that an owner or admin can prepare via API before submitting in [app.trufo.ai](https://app.trufo.ai):
 
 | Step | Endpoint |
 | --- | --- |
@@ -149,7 +149,7 @@ Create the production instance and credential with the same `create_instance()` 
 
 ### Enroll a leaf certificate
 
-Generate a fresh EC P-256 (recommended) or P-384 leaf key for every enrollment; reusing a public key returns `409 PublicKeyAlreadyUsed`. The certificate subject Distinguished Name (DN) comes from your OV and PV records.
+Generate a fresh leaf key for every enrollment. We recommend **EC P-384** for new certificates and renewals. EC P-256 is also supported. Reusing a public key returns `409 PublicKeyAlreadyUsed`. The certificate subject Distinguished Name (DN) comes from your OV and PV records.
 
 ```python
 from pathlib import Path
@@ -164,15 +164,15 @@ gpic_id = "gpic_..."
 instance_key = Path("instance_key.pem").read_bytes()  # prefer AWSKMSPrivateKey / GCPKMSPrivateKey
 
 # Generate a fresh leaf key (or AWSKMSPrivateKey / GCPKMSPrivateKey) per enrollment
-leaf_key, _ = generate_keypair(SigningAlgorithm.ES256)
+leaf_key, _ = generate_keypair(SigningAlgorithm.ES384)
 
 cert_chain_pem = request_c2pa_cert(
     gpi_id=gpi_id,
     gpic_id=gpic_id,
     instance_key_pem=instance_key,
     private_key_signer=leaf_key,
-    leaf_type=LeafType.C2PA_L1,  # LeafType.C2PA_L2 once enabled
-    validity_days=366,  # c2pa-l1 max 366; c2pa-l2 max 90
+    leaf_type=LeafType.C2PA_L1,
+    validity_days=366,
 )
 Path("c2pa_cert_chain.pem").write_bytes(cert_chain_pem)
 ```
@@ -268,6 +268,34 @@ To rehearse provisioning in the Test Flow, send the two provisioning requests to
 
 ---
 
+## 5. Assurance Level 2
+
+The certificate key is hardware-backed, and each request proves which build is running. Supported setups: AWS Nitro Enclave with KMS, Google Confidential Space with Cloud HSM, and Android Key Attestation. For others, contact [support@trufo.ai](mailto:support@trufo.ai).
+
+1. **Rehearse:** in the **Test** view of [app.trufo.ai/tca/certs/c2pa-l2](https://app.trufo.ai/tca/certs/c2pa-l2), create a test product with your setup, add a version, an instance, and a credential, and request a certificate from your real build ([sample code](../topics/level-2-evidence.md)).
+2. **PV:** choose the setup, select that test certificate as the sample, and attach the Security Architecture Document you submitted to the C2PA and, on AWS and Google, the access policy of the signing key.
+3. **Versions:** add each release before it requests certificates. Once PV is approved, a version is active at once unless it names a new account, project, or app identity, which we review first.
+4. **Enroll:** the same two calls as at Level 1, with the additions below. An instance keeps its credential when the version changes; it requests a new certificate after each upgrade.
+
+| | Level 1 | Level 2 |
+| --- | --- | --- |
+| **Before you start** | Product, instance, credential | The same, **and a version for each release** |
+| **1. `POST /ra/c2pa/csr-jwt`** | | |
+| Request | `client_assertion`, `leaf_type` | The same, **and `version`** |
+| Response | `csr_jwt` | The same, **and `challenge`** |
+| **2. `POST /.well-known/est/{leaf_type}/simpleenroll`** | | |
+| Authentication | `csr_jwt` as the Basic password | The same |
+| Request | CSR | The same, **and `evidence`, in JSON** |
+| What the CA checks | `csr_jwt`, CSR | The same, **and hardware evidence of the running build, the key, and the platform** |
+| Response | Certificate chain | The same |
+| **Maximum validity** | 366 days | **90 days** |
+
+The C2PA is still developing its Level 2 requirements. If they change, the evidence we accept may also change, including for products already approved.
+
+The Python SDK enrolls `c2pa-l1`; for `c2pa-l2`, call the endpoints directly, as in [Assurance Level 2 Evidence](../topics/level-2-evidence.md): [Versions](../reference/certificates-api.md#versions-gproductversion), [`/ra/c2pa/csr-jwt`](../reference/certificates-api.md#post-rac2pacsr-jwt), [Assurance Level 2 evidence](../reference/certificates-api.md#assurance-level-2-evidence).
+
+---
+
 ## Next Steps
 
 - **Required for production manifests:** add RFC 3161 timestamps and OCSP stapling to your signer in [6. Timestamps and OCSP](6-timestamps-and-ocsp.md).
@@ -276,5 +304,6 @@ To rehearse provisioning in the Test Flow, send the two provisioning requests to
 ## Reference
 
 - [Certificates](../topics/certificates.md) and [certificates.py](../topics/certificates.py)
+- [Assurance Level 2 Evidence](../topics/level-2-evidence.md)
 - [Certificates, TSA, and OCSP API](../reference/certificates-api.md)
 - [Verification](../topics/verification.md)

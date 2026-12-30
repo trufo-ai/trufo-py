@@ -96,7 +96,7 @@ Manifests omitting the expected declaration still commit with a warning in `warn
 
 ### `POST /content/recover`
 
-Read-only watermark decode and resolution. Production calls bill input bytes (even when the call fails with `400 UndecodableMedia`) and returned manifest bytes as data processing.
+Read-only watermark decode and resolution. Production calls bill input bytes and returned manifest bytes as data processing. A call that fails with `400 UndecodableMedia` is not billed.
 
 **Auth:** `X-API-Key` with `content-recover-prod` (production hosts; requires C2PA Signing or Watermark API plan) or `content-recover-test` (`https://test.api.trufo.ai`). Each key works only on its own host tier.
 

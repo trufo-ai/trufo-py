@@ -48,6 +48,7 @@ Python SDK for the Trufo Provenance Platform — C2PA Content Credentials, Pawpr
 | Ingredients and redaction | `docs/topics/ingredients-and-redaction.md` (`ingredients.py`) |
 | Watermarking and recovery | `docs/topics/watermarking.md` (`watermarking.py`) |
 | Certificates | `docs/topics/certificates.md` (`certificates.py`) |
+| Assurance Level 2 evidence | `docs/topics/level-2-evidence.md` |
 | Timestamping and OCSP | `docs/topics/timestamping.md` |
 | Verification | `docs/topics/verification.md` |
 | Error handling, warnings, and retries | `docs/topics/error-handling.md` |
